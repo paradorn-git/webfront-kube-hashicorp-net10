@@ -11,10 +11,10 @@
         <div class="header-inner">
             <div class="brand-group">
                 <a class="brand-title" asp-page="/Index">Webfront .NET 10 — HashiCorp Vault POC</a>
-                <p class="brand-subtitle">IIS Workload Identity via Vault TLS Certificate Auth (auth/cert) &amp; KV v2</p>
+                <p class="brand-subtitle">Mode 1: Vault Agent + PEM File (<code>appsettings.vault.json</code>) &amp; Local Dev Fallback</p>
             </div>
             <nav class="header-nav" aria-label="Primary navigation">
-                <a class="nav-link" asp-page="/Index">Diagnostic Dashboard</a>
+                <a class="nav-link" asp-page="/Index">Status Dashboard</a>
                 <a class="nav-link" href="/api/status">JSON Status (/api/status)</a>
             </nav>
         </div>
@@ -25,7 +25,7 @@
     </main>
 
     <footer class="site-footer">
-        <span>Webfront (.NET 10 on IIS) &bull; HashiCorp Vault 1.21.4 &bull; Native HttpClient mTLS &amp; Vault Agent Hybrid</span>
+        <span>Webfront (.NET 10) &bull; Mode 1: Vault Agent + PEM File &bull; Zero Vault SDK / Zero Direct Vault HTTP Calls</span>
     </footer>
 
     @await RenderSectionAsync("Scripts", required: false)

@@ -10,9 +10,7 @@ namespace Webfront.Net10.Configuration;
 public static class VaultStartupConfigurationExtensions
 {
     public static WebApplicationBuilder AddWebfrontVaultConfiguration(
-        this WebApplicationBuilder builder,
-        IVaultDirectMtlsClient? directMtlsClient = null,
-        IVaultKubernetesAuthClient? kubernetesAuthClient = null)
+        this WebApplicationBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
 
@@ -22,9 +20,7 @@ public static class VaultStartupConfigurationExtensions
         builder.Configuration.ConfigureWebfrontVault(
             builder.Environment.ContentRootPath,
             builder.Environment.EnvironmentName,
-            diagnosticStore,
-            directMtlsClient,
-            kubernetesAuthClient);
+            diagnosticStore);
 
         return builder;
     }
@@ -33,9 +29,7 @@ public static class VaultStartupConfigurationExtensions
         this IConfigurationBuilder configurationBuilder,
         string contentRootPath,
         string environmentName,
-        StartupVaultDiagnosticStore diagnosticStore,
-        IVaultDirectMtlsClient? directMtlsClient = null,
-        IVaultKubernetesAuthClient? kubernetesAuthClient = null)
+        StartupVaultDiagnosticStore diagnosticStore)
     {
         ArgumentNullException.ThrowIfNull(configurationBuilder);
         ArgumentNullException.ThrowIfNull(diagnosticStore);
@@ -46,10 +40,9 @@ public static class VaultStartupConfigurationExtensions
 
         if (!vaultOptions.TryParseMode(out var mode))
         {
-            var error = $"Unrecognized Vault:Mode '{vaultOptions.Mode}'. Expected Local, VaultAgent, DirectMtls, or KubernetesAuth.";
+            var error = $"Unrecognized Vault:Mode '{vaultOptions.Mode}'. Expected Local or VaultAgent.";
             diagnosticStore.Update(new StartupVaultDiagnosticState(
                 Mode: VaultMode.VaultAgent,
-                CertSource: vaultOptions.CertSource,
                 AuthStatus: VaultAuthStatus.Fail,
                 DirectVaultApiCalled: false,
                 TraceSteps:
@@ -67,27 +60,11 @@ public static class VaultStartupConfigurationExtensions
         switch (mode)
         {
             case VaultMode.Local:
-                ConfigureLocalMode(existingConfig, vaultOptions, environmentName, diagnosticStore);
+                ConfigureLocalMode(existingConfig, environmentName, diagnosticStore);
                 break;
 
             case VaultMode.VaultAgent:
                 ConfigureVaultAgentMode(configurationBuilder, vaultOptions, contentRootPath, diagnosticStore);
-                break;
-
-            case VaultMode.DirectMtls:
-                configurationBuilder.Add(new DirectMtlsConfigurationSource(
-                    vaultOptions,
-                    contentRootPath,
-                    diagnosticStore,
-                    directMtlsClient));
-                break;
-
-            case VaultMode.KubernetesAuth:
-                configurationBuilder.Add(new KubernetesAuthConfigurationSource(
-                    vaultOptions,
-                    contentRootPath,
-                    diagnosticStore,
-                    kubernetesAuthClient));
                 break;
         }
 
@@ -96,7 +73,6 @@ public static class VaultStartupConfigurationExtensions
 
     private static void ConfigureLocalMode(
         IConfiguration existingConfig,
-        VaultOptions vaultOptions,
         string environmentName,
         StartupVaultDiagnosticStore diagnosticStore)
     {
@@ -130,7 +106,6 @@ public static class VaultStartupConfigurationExtensions
 
         diagnosticStore.Update(new StartupVaultDiagnosticState(
             Mode: VaultMode.Local,
-            CertSource: vaultOptions.CertSource,
             AuthStatus: VaultAuthStatus.LocalDev,
             DirectVaultApiCalled: false,
             TraceSteps: steps,
@@ -191,7 +166,6 @@ public static class VaultStartupConfigurationExtensions
 
         diagnosticStore.Update(new StartupVaultDiagnosticState(
             Mode: VaultMode.VaultAgent,
-            CertSource: vaultOptions.CertSource,
             AuthStatus: authStatus,
             DirectVaultApiCalled: false,
             TraceSteps: steps,

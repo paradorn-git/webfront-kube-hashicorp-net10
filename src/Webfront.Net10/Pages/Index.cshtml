@@ -1,16 +1,16 @@
 @page
 @model IndexModel
 @{
-    ViewData["Title"] = "Hybrid Diagnostic Dashboard";
+    ViewData["Title"] = "Mode 1 Vault Agent Dashboard";
     var snapshot = Model.Snapshot;
     var agentInfo = Model.EffectiveAgentFileInfo;
 }
 
 <div class="page-intro">
     <div>
-        <h1>Webfront .NET 10 — Vault Hybrid Diagnostic Dashboard</h1>
+        <h1>Webfront .NET 10 — Vault Agent Status Dashboard (Mode 1)</h1>
         <p class="page-lead">
-            Compare baseline <code>appsettings.json</code> against startup <code>IConfiguration</code> and execute live mTLS / Vault Agent diagnostics.
+            Compare baseline <code>appsettings.json</code> against hot-reloaded <code>IConfiguration</code> rendered by Vault Agent (<code>appsettings.vault.json</code>) or <code>Local</code> dev fallback.
         </p>
     </div>
     @if (snapshot is not null)
@@ -41,7 +41,7 @@
         <div class="card-header">
             <div>
                 <h2 id="runtime-summary-heading" class="card-title">Startup Configuration &amp; Environment Summary</h2>
-                <p class="card-subtitle">Active runtime mode, certificate source, and startup Vault integration status</p>
+                <p class="card-subtitle">Active runtime mode, display Vault address metadata, and Vault Agent file status</p>
             </div>
             <span class="@IndexModel.GetStatusBadgeClass(snapshot.AuthStatus)">@IndexModel.GetStatusLabel(snapshot.AuthStatus)</span>
         </div>
@@ -56,11 +56,7 @@
                 <span class="metric-value">@snapshot.Mode</span>
             </div>
             <div class="metric-tile">
-                <span class="metric-label">Cert Source</span>
-                <span class="metric-value">@snapshot.CertSource</span>
-            </div>
-            <div class="metric-tile">
-                <span class="metric-label">Vault Address</span>
+                <span class="metric-label">Vault Address (Metadata)</span>
                 <span class="metric-value mono">@snapshot.VaultAddress</span>
             </div>
             <div class="metric-tile">
@@ -108,7 +104,7 @@
                 <div class="card-header" style="margin-block-end: 0; padding-block-end: 0.5rem;">
                     <div>
                         <h3 class="card-title">Effective Value (<code>IConfiguration</code>)</h3>
-                        <p class="card-subtitle">Runtime value resolved by .NET configuration pipeline</p>
+                        <p class="card-subtitle">Runtime value resolved by .NET configuration pipeline (<code>reloadOnChange=true</code>)</p>
                     </div>
                     <span class="@IndexModel.GetStatusBadgeClass(snapshot.AuthStatus)">@IndexModel.GetStatusLabel(snapshot.AuthStatus)</span>
                 </div>
@@ -130,102 +126,48 @@
         </div>
     </section>
 
-    <section class="card" aria-labelledby="live-controls-heading">
+    <section class="card" aria-labelledby="controls-heading">
         <div class="card-header">
             <div>
-                <h2 id="live-controls-heading" class="card-title">Live Test Dashboard Controls</h2>
-                <p class="card-subtitle">Trigger real-time <code>auth/cert</code> (mTLS / Vault Agent) or <code>auth/kubernetes</code> (ServiceAccount JWT) diagnostics (antiforgery protected)</p>
+                <h2 id="controls-heading" class="card-title">Mode 1 Dashboard Actions</h2>
+                <p class="card-subtitle">Reload live status from <code>IConfiguration</code> or re-inspect the Vault Agent rendered file on disk (antiforgery protected)</p>
             </div>
         </div>
 
-        <div class="controls-groups">
-            <div class="control-group" role="group" aria-labelledby="cert-controls-heading">
-                <h3 id="cert-controls-heading" class="control-group-title">
-                    <code>auth/cert</code> &mdash; IIS / mTLS / Vault Agent
-                </h3>
-                <div class="actions-grid">
-                    <form method="post" asp-page-handler="TestDirectAuthorized" class="action-form">
-                        <button type="submit" class="btn btn--primary">
-                            Test Direct mTLS (Authorized .pfx)
-                        </button>
-                    </form>
+        <div class="actions-grid">
+            <a class="btn btn--secondary" asp-page="/Index">Refresh Status</a>
 
-                    <form method="post" asp-page-handler="TestDirectUnauthorized" class="action-form">
-                        <button type="submit" class="btn btn--danger">
-                            Test Direct mTLS (Unauthorized .pfx)
-                        </button>
-                    </form>
-
-                    <form method="post" asp-page-handler="TestDirectNoCert" class="action-form">
-                        <button type="submit" class="btn btn--secondary">
-                            Test Direct mTLS (No Client Cert)
-                        </button>
-                    </form>
-
-                    <form method="post" asp-page-handler="TestDirectWindowsStore" class="action-form">
-                        <button type="submit" class="btn btn--secondary">
-                            Test Direct mTLS (Windows Store)
-                        </button>
-                    </form>
-
-                    <form method="post" asp-page-handler="InspectAgentFile" class="action-form">
-                        <button type="submit" class="btn btn--secondary">
-                            Inspect Mode 1 Agent File (appsettings.vault.json)
-                        </button>
-                    </form>
-                </div>
-            </div>
-
-            <div class="control-group" role="group" aria-labelledby="k8s-controls-heading">
-                <h3 id="k8s-controls-heading" class="control-group-title">
-                    <code>auth/kubernetes</code> &mdash; Kubernetes ServiceAccount
-                </h3>
-                <div class="actions-grid">
-                    <form method="post" asp-page-handler="TestKubernetesAuthorized" class="action-form">
-                        <button type="submit" class="btn btn--primary">
-                            Test Kubernetes Auth (Authorized SA)
-                        </button>
-                    </form>
-
-                    <form method="post" asp-page-handler="TestKubernetesUnauthorized" class="action-form">
-                        <button type="submit" class="btn btn--danger">
-                            Test Kubernetes Auth (Unauthorized SA)
-                        </button>
-                    </form>
-
-                    <form method="post" asp-page-handler="TestKubernetesMissingToken" class="action-form">
-                        <button type="submit" class="btn btn--secondary">
-                            Test Kubernetes Auth (Missing Token)
-                        </button>
-                    </form>
-                </div>
-            </div>
+            <form method="post" asp-page-handler="InspectAgentFile" class="action-form">
+                <button type="submit" class="btn btn--primary">
+                    Inspect Vault Agent File (appsettings.vault.json)
+                </button>
+            </form>
         </div>
     </section>
 
-    @if (Model.LiveTestResult is { } liveResult)
+    @if (Model.LiveAgentInspection is { } liveInspection && Model.LiveInspectionTraceSteps is { } liveSteps)
     {
-        var livePanelModifier = liveResult.Status == VaultAuthStatus.Pass
+        var liveStatus = liveInspection.HasSecretMessage ? VaultAuthStatus.Pass : VaultAuthStatus.Fail;
+        var livePanelModifier = liveStatus == VaultAuthStatus.Pass
             ? "live-result-panel--pass"
             : "live-result-panel--fail";
 
         <section class="card live-result-panel @livePanelModifier" aria-labelledby="live-result-heading">
             <div class="card-header">
                 <div>
-                    <h2 id="live-result-heading" class="card-title">Live Test Result: @Model.LiveTestActionTitle</h2>
+                    <h2 id="live-result-heading" class="card-title">Live Inspection Result: Mode 1 Vault Agent File</h2>
                     <p class="card-subtitle">
-                        Mode: <strong>@liveResult.Mode</strong> &bull;
-                        Cert Source: <strong>@liveResult.CertSource</strong> &bull;
-                        Direct Vault API Called: <strong>@(liveResult.DirectVaultApiCalled ? "Yes" : "No")</strong>
+                        Mode: <strong>@VaultModes.VaultAgent</strong> &bull;
+                        Direct Vault API Called: <strong>No</strong>
                     </p>
                 </div>
-                <span class="@IndexModel.GetStatusBadgeClass(liveResult.Status)">@IndexModel.GetStatusLabel(liveResult.Status)</span>
+                <span class="@IndexModel.GetStatusBadgeClass(liveStatus)">@IndexModel.GetStatusLabel(liveStatus)</span>
             </div>
 
-            @if (!string.IsNullOrWhiteSpace(liveResult.ErrorSummary))
+            @if (!liveInspection.HasSecretMessage)
             {
                 <div class="alert-banner" role="status">
-                    <strong>Diagnostic Summary:</strong> @liveResult.ErrorSummary
+                    <strong>Diagnostic Summary:</strong> @liveInspection.Detail
                 </div>
             }
 
@@ -237,27 +179,27 @@
                     </div>
                 </div>
 
-                <div class="comparison-card @(liveResult.Status == VaultAuthStatus.Pass ? "comparison-card--effective-pass" : "comparison-card--effective-fail")">
-                    <h3 class="card-title">Live Test Effective Value</h3>
-                    <div class="secret-box @(liveResult.Status == VaultAuthStatus.Pass && !string.IsNullOrEmpty(liveResult.SecretMessage) ? "secret-box--populated" : "secret-box--empty")">
-                        @if (string.IsNullOrEmpty(liveResult.SecretMessage))
+                <div class="comparison-card @(liveStatus == VaultAuthStatus.Pass ? "comparison-card--effective-pass" : "comparison-card--effective-fail")">
+                    <h3 class="card-title">Rendered File Secret Value</h3>
+                    <div class="secret-box @(liveStatus == VaultAuthStatus.Pass && !string.IsNullOrEmpty(Model.LiveInspectionSecretMessage) ? "secret-box--populated" : "secret-box--empty")">
+                        @if (string.IsNullOrEmpty(Model.LiveInspectionSecretMessage))
                         {
                             <span>"" (Fallback to appsettings.json)</span>
                         }
                         else
                         {
-                            <span>@liveResult.SecretMessage</span>
+                            <span>@Model.LiveInspectionSecretMessage</span>
                         }
                     </div>
                     <p class="meta-line">
                         <strong>Secret Source:</strong>
-                        <span class="mono">@(string.IsNullOrWhiteSpace(liveResult.SecretSource) ? "(none — fallback)" : liveResult.SecretSource)</span>
+                        <span class="mono">@(string.IsNullOrWhiteSpace(liveInspection.SecretSource) ? "(none — fallback)" : liveInspection.SecretSource)</span>
                     </p>
                 </div>
             </div>
 
-            <h3 id="live-trace-heading" class="card-title" style="margin-block-end: 0.75rem;">Live Test Diagnostic Trace</h3>
-            <partial name="_TraceTable" model="@(new DiagnosticTraceTableViewModel("live-trace-heading", "Live Test Diagnostic Trace Steps", liveResult.Steps))" />
+            <h3 id="live-trace-heading" class="card-title" style="margin-block-end: 0.75rem;">Live Inspection Trace</h3>
+            <partial name="_TraceTable" model="@(new DiagnosticTraceTableViewModel("live-trace-heading", "Live Inspection Trace Steps", liveSteps))" />
         </section>
     }
 
