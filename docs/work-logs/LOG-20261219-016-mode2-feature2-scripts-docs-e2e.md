@@ -2,9 +2,9 @@
 log_id: LOG-20261219-016
 date: 2026-12-19
 title: "Mode 2 Feature 2: Trim Scripts, Docs & E2E Verification to Direct mTLS + Windows Cert Store (PR #13)"
-status: Pending Approval
-approved_by: ""
-approved_at: ""
+status: Approved
+approved_by: "User"
+approved_at: "2026-12-19"
 ---
 
 # LOG-20261219-016: Mode 2 Feature 2 — Trim Scripts, Docs & E2E Verification to Direct mTLS + Windows Cert Store (`PR #13`)
@@ -22,7 +22,7 @@ approved_at: ""
 - [x] บันทึกผล E2E verification ตามจริง (Check 1, 2, 4 PASS; Check 3 expected non-elevated `LocalMachine\My` Private Key ACL denial + fail-safe `""` & `TestDirectNoCert=FAIL` verified)
 - [x] Merge PR #13 เข้า `mode2-direct-mtls-certstore` (`a6d5235`)
 - [x] บันทึก Issue, Resolution และ Learning เรียบร้อย
-- [ ] ได้รับการอนุมัติ (Approved) จากผู้ใช้งานเพื่อปิด **Mode 2 (`mode2-direct-mtls-certstore`)** และเริ่ม **Mode 3 (`mode2-direct-mtls-pfx`)**
+- [x] ได้รับการอนุมัติ (Approved) จากผู้ใช้งานเพื่อปิด **Mode 2 (`mode2-direct-mtls-certstore`)** และเริ่ม **Mode 3 (`mode2-direct-mtls-pfx`)**
 
 ## 2. Testing
 | Test / Check | Command / Method | Result | Notes |
@@ -61,7 +61,7 @@ approved_at: ""
 - **Result**: `Approved (Ready to Merge)` — 0 defects, 6/6 PS scripts parse OK, dry-runs pass, Check 1/2/4 pass, Check 3 ACL denial accurately captured with fail-safe verified, strict scope & secret hygiene confirmed.
 
 ## 7. Approval
-- **Status**: `Pending`
+- **Status**: `Approved`
 - **Reviewer**: `User`
-- **Approved At**: `-`
-- **Notes**: รอผู้ใช้งานยืนยัน Approve เพื่อปิด **Mode 2 (`mode2-direct-mtls-certstore`)** และเริ่ม **Mode 3 (`mode2-direct-mtls-pfx`)**
+- **Approved At**: `2026-12-19`
+- **Notes**: Approved by user. Mode 2 (`mode2-direct-mtls-certstore`) closed.
