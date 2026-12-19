@@ -1,3 +1,6 @@
+# Mode 3 (Direct mTLS + PKCS#12 .pfx File): Generates local Root CA, Vault server cert,
+# authorized client bundle (webfront-net10.pfx), and unauthorized test bundle (unauthorized-service.pfx).
+# No Windows Certificate Store import, Vault Agent, or Kubernetes artifacts are required.
 [CmdletBinding()]
 param(
     [switch]$Force,
