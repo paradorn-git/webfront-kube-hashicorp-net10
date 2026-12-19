@@ -23,3 +23,4 @@
 | `LOG-20261219-009` | 2026-12-19 | Dual-Auth Verification & Automation (Kubernetes auth/kubernetes on kind + Windows IIS auth/cert) | Approved | [LOG-20261219-009-real-iis-k8s-dual-auth.md](./LOG-20261219-009-real-iis-k8s-dual-auth.md) |
 | `LOG-20261219-010` | 2026-12-19 | Create intregation-on-k8s Branch, Archify Vault-on-K8s Architecture & Auth Flows, and Feature Task Plan | Approved | [LOG-20261219-010-vault-on-k8s-archify-and-plan.md](./LOG-20261219-010-vault-on-k8s-archify-and-plan.md) |
 | `LOG-20261219-011` | 2026-12-19 | Install handoff skill (mattpocock/skills@handoff) | Approved | [LOG-20261219-011-install-handoff-skill.md](./LOG-20261219-011-install-handoff-skill.md) |
+| `LOG-20261219-012` | 2026-12-19 | Step 0: Clean Up intregation-on-k8s, Merge PR #9 into main, and Branch mode1-vault-agent-pem | Pending Approval | [LOG-20261219-012-step0-merge-intregation-to-main.md](./LOG-20261219-012-step0-merge-intregation-to-main.md) |
