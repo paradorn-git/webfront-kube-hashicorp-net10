@@ -25,3 +25,4 @@
 | `LOG-20261219-011` | 2026-12-19 | Install handoff skill (mattpocock/skills@handoff) | Approved | [LOG-20261219-011-install-handoff-skill.md](./LOG-20261219-011-install-handoff-skill.md) |
 | `LOG-20261219-012` | 2026-12-19 | Step 0: Clean Up intregation-on-k8s, Merge PR #9 into main, and Branch mode1-vault-agent-pem | Approved | [LOG-20261219-012-step0-merge-intregation-to-main.md](./LOG-20261219-012-step0-merge-intregation-to-main.md) |
 | `LOG-20261219-017` | 2026-12-19 | Mode 3 Feature 1: Refactor .NET 10 App & Tests to Direct mTLS + PKCS#12 .pfx File (PR #14, #15) | Approved | [LOG-20261219-017-mode3-feature1-app-refactor.md](./LOG-20261219-017-mode3-feature1-app-refactor.md) |
+| `LOG-20261219-018` | 2026-12-19 | Mode 3 Feature 2: Trim Scripts, Docs & E2E Verification to Direct mTLS + PKCS#12 .pfx File (PR #16) | Pending Approval | [LOG-20261219-018-mode3-feature2-scripts-docs-e2e.md](./LOG-20261219-018-mode3-feature2-scripts-docs-e2e.md) |
