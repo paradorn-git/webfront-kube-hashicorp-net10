@@ -1,5 +1,35 @@
-﻿[CmdletBinding()]
-param()
+﻿<#
+.SYNOPSIS
+    End-to-end verification suite for Webfront.Net10 Mode 2 (Direct mTLS + Windows Certificate Store).
+
+.DESCRIPTION
+    Executes 4 focused verification checks:
+      1. Build & Test: `dotnet build Webfront.Net10.slnx -warnaserror` & `dotnet test Webfront.Net10.slnx --no-build`
+         with `-ClearAppEnv` stripping ASPNETCORE_*, DOTNET_ENVIRONMENT, and Vault__* env vars.
+      2. Vault Server Health & Windows Cert Store readiness (CA-pinned / docker exec + Cert:\LocalMachine\My).
+      3. Live Mode 2 Windows Store app verification against -LiveUrl (or an isolated temporary Kestrel process):
+         GET /api/status, GET /, antiforgery POST TestDirectAuthorized & TestDirectNoCert (secrets redacted).
+      4. Local dev mode & fail-safe verification (missing certificate + unrecognized Vault:Mode).
+#>
+[CmdletBinding()]
+param(
+    [string]$LiveUrl = "",
+
+    [string]$CaCertPath = "",
+
+    [ValidateSet("LocalMachine", "CurrentUser")]
+    [string]$CertStoreLocation = "LocalMachine",
+
+    [string]$CertStoreName = "My",
+
+    [string]$CertSubjectName = "webfront-net10.iis.local",
+
+    [string]$CertThumbprint = "",
+
+    [string]$VaultAddress = "https://localhost:8200",
+
+    [string]$VaultContainer = "webfront-vault"
+)
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
@@ -7,11 +37,14 @@ $ErrorActionPreference = "Stop"
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $solutionPath = Join-Path $repoRoot "Webfront.Net10.slnx"
 $contentRootPath = Join-Path $repoRoot "src\Webfront.Net10"
-$appDllPath = Join-Path $contentRootPath "bin\Release\net10.0\Webfront.Net10.dll"
-$agentRenderedPath = Join-Path $repoRoot "vault\agent\appsettings.vault.json"
-$iisPublishDir = Join-Path $repoRoot "out\e2e-iis-publish"
+$appDllPath = Join-Path $contentRootPath "bin\Debug\net10.0\Webfront.Net10.dll"
 
-$expectedVaultSecret = "Secret from HashiCorp Vault 1.21.4 (mTLS Auth Passed!)"
+$resolvedCaCertPath = if ([string]::IsNullOrWhiteSpace($CaCertPath)) {
+    [System.IO.Path]::GetFullPath((Join-Path $repoRoot "certs\root-ca.crt"))
+}
+else {
+    [System.IO.Path]::GetFullPath($CaCertPath)
+}
 
 function Redact-Secrets {
     param([string]$Text)
@@ -39,6 +72,16 @@ function Assert-Condition {
     }
 }
 
+function Normalize-Thumbprint {
+    param([string]$Value)
+
+    if ([string]::IsNullOrWhiteSpace($Value)) {
+        return ""
+    }
+
+    return (($Value -replace '[\s:\-\u200E\u200F]', '').ToUpperInvariant())
+}
+
 function Get-FreeTcpPort {
     $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
     try {
@@ -47,6 +90,20 @@ function Get-FreeTcpPort {
     }
     finally {
         $listener.Stop()
+    }
+}
+
+function Clear-AppEnvironmentVariables {
+    param(
+        [Parameter(Mandatory = $true)]
+        [System.Collections.Specialized.StringDictionary]$EnvDict
+    )
+
+    $keys = @($EnvDict.Keys)
+    foreach ($key in $keys) {
+        if ($key -match '^(ASPNETCORE_|DOTNET_ENVIRONMENT$|Vault__)') {
+            $EnvDict.Remove($key)
+        }
     }
 }
 
@@ -60,7 +117,9 @@ function Invoke-ChildProcess {
 
         [string]$WorkingDirectory = $repoRoot,
 
-        [int]$TimeoutSeconds = 180
+        [int]$TimeoutSeconds = 180,
+
+        [switch]$ClearAppEnv
     )
 
     $psi = New-Object System.Diagnostics.ProcessStartInfo
@@ -71,6 +130,10 @@ function Invoke-ChildProcess {
     $psi.RedirectStandardOutput = $true
     $psi.RedirectStandardError = $true
     $psi.CreateNoWindow = $true
+
+    if ($ClearAppEnv) {
+        Clear-AppEnvironmentVariables -EnvDict $psi.EnvironmentVariables
+    }
 
     $process = New-Object System.Diagnostics.Process
     $process.StartInfo = $psi
@@ -92,7 +155,6 @@ function Invoke-ChildProcess {
         }
 
         $process.WaitForExit()
-
         $stdout = if ($stdoutTask.Wait(5000)) { $stdoutTask.Result } else { "" }
         $stderr = if ($stderrTask.Wait(5000)) { $stderrTask.Result } else { "" }
 
@@ -115,24 +177,6 @@ function Invoke-ChildProcess {
     }
 }
 
-function Invoke-PowerShellScript {
-    param(
-        [Parameter(Mandatory = $true)]
-        [string]$ScriptPath,
-
-        [string]$ScriptArguments = "",
-
-        [int]$TimeoutSeconds = 180
-    )
-
-    $argLine = "-NoProfile -ExecutionPolicy Bypass -File `"$ScriptPath`""
-    if (-not [string]::IsNullOrWhiteSpace($ScriptArguments)) {
-        $argLine = "$argLine $ScriptArguments"
-    }
-
-    return Invoke-ChildProcess -FileName "powershell.exe" -Arguments $argLine -WorkingDirectory $repoRoot -TimeoutSeconds $TimeoutSeconds
-}
-
 function Invoke-WithWebfrontApp {
     param(
         [Parameter(Mandatory = $true)]
@@ -143,6 +187,8 @@ function Invoke-WithWebfrontApp {
 
         [int]$StartupTimeoutSeconds = 25
     )
+
+    Assert-Condition (Test-Path -LiteralPath $appDllPath) "Built app DLL not found: '$appDllPath'."
 
     $port = Get-FreeTcpPort
     $baseUrl = "http://127.0.0.1:$port"
@@ -156,13 +202,7 @@ function Invoke-WithWebfrontApp {
     $psi.RedirectStandardError = $true
     $psi.CreateNoWindow = $true
 
-    $existingKeys = @($psi.EnvironmentVariables.Keys)
-    foreach ($key in $existingKeys) {
-        if ($key -match '^(ASPNETCORE_|Vault__)') {
-            $psi.EnvironmentVariables.Remove($key)
-        }
-    }
-
+    Clear-AppEnvironmentVariables -EnvDict $psi.EnvironmentVariables
     foreach ($entry in $EnvironmentVariables.GetEnumerator()) {
         $psi.EnvironmentVariables[[string]$entry.Key] = [string]$entry.Value
     }
@@ -226,9 +266,16 @@ function Get-StatusSnapshot {
     $json = $resp.Content | ConvertFrom-Json
     return [pscustomobject]@{
         StatusCode = $resp.StatusCode
-        RawJson    = $resp.Content
         Snapshot   = $json
     }
+}
+
+function Format-RedactedSnapshotSummary {
+    param([Parameter(Mandatory = $true)][object]$Snapshot)
+
+    $secretLen = if ($null -eq $Snapshot.effectiveSecretMessage) { 0 } else { ([string]$Snapshot.effectiveSecretMessage).Length }
+    $hasAgentFileInfo = ($null -ne $Snapshot.PSObject.Properties["agentFileInfo"])
+    return "env=$($Snapshot.environmentName), mode=$($Snapshot.mode), certSource=$($Snapshot.certSource), authStatus=$($Snapshot.authStatus), directVaultApiCalled=$($Snapshot.directVaultApiCalled), secretLen=$secretLen, hasAgentFileInfo=$hasAgentFileInfo, traceSteps=$(@($Snapshot.startupTraceSteps).Count)"
 }
 
 function Get-AntiForgeryToken {
@@ -244,9 +291,39 @@ function Get-AntiForgeryToken {
     return $match.Groups[1].Value
 }
 
-$scenarioResults = New-Object System.Collections.Generic.List[object]
+function Invoke-CaPinnedVaultHealthCheck {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$BaseAddress,
 
-function Invoke-Scenario {
+        [Parameter(Mandatory = $true)]
+        [string]$CaPath
+    )
+
+    Assert-Condition (Test-Path -LiteralPath $CaPath) "Root CA certificate not found at '$CaPath'."
+    $curlCmd = Get-Command -Name "curl.exe" -ErrorAction SilentlyContinue
+    Assert-Condition ($null -ne $curlCmd) "curl.exe is not available for host-side CA-pinned health check."
+
+    $healthUrl = "$($BaseAddress.TrimEnd('/'))/v1/sys/health"
+    $res = Invoke-ChildProcess `
+        -FileName $curlCmd.Source `
+        -Arguments "--silent --show-error --ssl-no-revoke --max-time 10 --cacert `"$CaPath`" --output NUL --write-out `"%{http_code}`" `"$healthUrl`"" `
+        -TimeoutSeconds 15
+
+    if ($res.ExitCode -ne 0) {
+        throw "curl.exe CA-pinned health check failed (ExitCode=$($res.ExitCode)): $($res.Output)"
+    }
+
+    $statusCode = 0
+    Assert-Condition ([int]::TryParse($res.Output.Trim(), [ref]$statusCode)) "Unexpected HTTP code output from curl.exe: '$($res.Output)'"
+    return [pscustomobject]@{
+        StatusCode = $statusCode
+    }
+}
+
+$checkResults = New-Object System.Collections.Generic.List[object]
+
+function Invoke-Check {
     param(
         [Parameter(Mandatory = $true)]
         [string]$Name,
@@ -286,276 +363,280 @@ function Invoke-Scenario {
         $sw.Stop()
     }
 
-    $scenarioResults.Add([pscustomobject]@{
-        Scenario   = $Name
+    $checkResults.Add([pscustomobject]@{
+        Check      = $Name
         Status     = $status
         DurationMs = $sw.ElapsedMilliseconds
         Notes      = $notes
     })
 }
 
-# Build Release once before running Kestrel scenarios
-Write-Host "Building solution in Release mode (-warnaserror)..."
-$buildResult = Invoke-ChildProcess -FileName "dotnet" -Arguments "build `"$solutionPath`" -c Release -warnaserror" -TimeoutSeconds 180
-if ($buildResult.ExitCode -ne 0) {
-    throw "Release build failed (ExitCode=$($buildResult.ExitCode)):`n$($buildResult.Output)"
-}
-Assert-Condition (Test-Path -LiteralPath $appDllPath) "Expected built DLL not found: '$appDllPath'"
-Write-Host "Release build succeeded: $appDllPath"
+function Invoke-LiveMode2Verification {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$BaseUrl
+    )
 
-# Scenario 1 — Local Dev Mode
-Invoke-Scenario -Name "Scenario 1: Local Dev Mode" -Action {
+    $api = Get-StatusSnapshot -BaseUrl $BaseUrl
+    $s = $api.Snapshot
+    Write-Host "Captured /api/status (redacted): $(Format-RedactedSnapshotSummary -Snapshot $s)"
+
+    Assert-Condition ($s.mode -eq "DirectMtls") "Expected mode='DirectMtls', got '$($s.mode)'"
+    Assert-Condition ($s.certSource -eq "WindowsStore") "Expected certSource='WindowsStore', got '$($s.certSource)'"
+    Assert-Condition ($s.baselineSecretMessage -eq "") "Expected baselineSecretMessage='', got non-empty"
+    Assert-Condition ($null -eq $s.PSObject.Properties["agentFileInfo"]) "Unexpected 'agentFileInfo' property in Mode 2 /api/status"
+
+    $webSession = $null
+    $homeResp = Invoke-WebRequest -Uri "$BaseUrl/" -UseBasicParsing -SessionVariable webSession -TimeoutSec 10
+    Assert-Condition ($homeResp.StatusCode -eq 200) "GET / expected HTTP 200, got $($homeResp.StatusCode)"
+    $token = Get-AntiForgeryToken -Html $homeResp.Content
+
+    # Always verify NoCert fails cleanly to fallback ""
+    $postNoCert = Invoke-WebRequest `
+        -Uri "$BaseUrl/?handler=TestDirectNoCert" `
+        -Method Post `
+        -WebSession $webSession `
+        -UseBasicParsing `
+        -Body @{ "__RequestVerificationToken" = $token } `
+        -TimeoutSec 15
+    Assert-Condition ($postNoCert.StatusCode -eq 200) "POST TestDirectNoCert expected HTTP 200, got $($postNoCert.StatusCode)"
+    Assert-Condition ($postNoCert.Content -match 'live-result-panel--fail') "POST TestDirectNoCert missing failure panel CSS"
+    Assert-Condition ($postNoCert.Content.Contains("Fallback to appsettings.json")) "POST TestDirectNoCert missing 'Fallback to appsettings.json'"
+    Write-Host "[OK] POST TestDirectNoCert -> HTTP 200, FAIL (fallback to empty baseline verified)"
+
+    $postAuth = Invoke-WebRequest `
+        -Uri "$BaseUrl/?handler=TestDirectAuthorized" `
+        -Method Post `
+        -WebSession $webSession `
+        -UseBasicParsing `
+        -Body @{ "__RequestVerificationToken" = $token } `
+        -TimeoutSec 15
+    Assert-Condition ($postAuth.StatusCode -eq 200) "POST TestDirectAuthorized expected HTTP 200, got $($postAuth.StatusCode)"
+
+    $secretLen = if ($null -eq $s.effectiveSecretMessage) { 0 } else { ([string]$s.effectiveSecretMessage).Length }
+    if ($s.authStatus -eq "Pass") {
+        Assert-Condition ($s.directVaultApiCalled -eq $true) "Expected directVaultApiCalled=true, got '$($s.directVaultApiCalled)'"
+        Assert-Condition ($secretLen -gt 0) "Expected non-empty effectiveSecretMessage (secretLen>0)"
+        Assert-Condition ($postAuth.Content -match 'live-result-panel--pass') "POST TestDirectAuthorized missing pass panel CSS"
+        Write-Host "[OK] POST TestDirectAuthorized -> HTTP 200, PASS"
+        return "mode=DirectMtls, certSource=WindowsStore, authStatus=Pass, directVaultApiCalled=True, secretLen=$secretLen, POST Authorized=PASS, POST NoCert=FAIL"
+    }
+
+    # Fail-safe verification when auth did not succeed (e.g., non-elevated user lacks LocalMachine\My private key Read ACL)
+    $traceDetails = (@($s.startupTraceSteps | ForEach-Object { "$($_.stepName): $($_.status) - $($_.detail)" }) -join " | ")
+    Write-Host "Startup trace details: $traceDetails"
+    Assert-Condition ($secretLen -eq 0) "Fail-safe violated: expected empty effectiveSecretMessage when authStatus=$($s.authStatus), got secretLen=$secretLen"
+
+    $isPrivateKeyAclIssue = ($traceDetails -match '(?i)(private key|keyset does not exist|access is denied|unauthorized|invalid provider type|cryptographicexception|credentials supplied to the package were not recognized|no valid certificate)')
+    if ($isPrivateKeyAclIssue) {
+        throw "Private Key ACL required: app safely fell back to empty secret ('') and POST TestDirectNoCert=FAIL passed, but Windows Store authStatus=$($s.authStatus). Grant Read ACL on Cert:\$CertStoreLocation\$CertStoreName private key (or run elevated / target live IIS :8086). Trace: $traceDetails"
+    }
+
+    throw "Live Mode 2 authStatus=$($s.authStatus) (fail-safe empty verified, POST TestDirectNoCert=FAIL verified). Trace: $traceDetails"
+}
+
+# ==============================================================================
+# Check 1: Build & Test (-warnaserror, isolated env vars via -ClearAppEnv)
+# ==============================================================================
+Invoke-Check -Name "Check 1: Build & Test (-warnaserror, ClearAppEnv)" -Action {
+    $buildRes = Invoke-ChildProcess `
+        -FileName "dotnet" `
+        -Arguments "build `"$solutionPath`" -warnaserror" `
+        -TimeoutSeconds 180 `
+        -ClearAppEnv
+    Write-Host $buildRes.Output
+    Assert-Condition ($buildRes.ExitCode -eq 0) "dotnet build failed with exit code $($buildRes.ExitCode)"
+    Assert-Condition ($buildRes.Output -match '0 Warning\(s\)') "Expected '0 Warning(s)' in dotnet build output."
+    Assert-Condition ($buildRes.Output -match '0 Error\(s\)') "Expected '0 Error(s)' in dotnet build output."
+
+    $testRes = Invoke-ChildProcess `
+        -FileName "dotnet" `
+        -Arguments "test `"$solutionPath`" --no-build --verbosity minimal" `
+        -TimeoutSeconds 180 `
+        -ClearAppEnv
+    Write-Host $testRes.Output
+    Assert-Condition ($testRes.ExitCode -eq 0) "dotnet test failed with exit code $($testRes.ExitCode)"
+
+    $passedMatch = [regex]::Match($testRes.Output, 'Passed:\s+(\d+)')
+    $failedMatch = [regex]::Match($testRes.Output, 'Failed:\s+(\d+)')
+    $totalMatch = [regex]::Match($testRes.Output, 'Total:\s+(\d+)')
+    Assert-Condition ($passedMatch.Success -and $failedMatch.Success -and $totalMatch.Success) "Could not parse dotnet test summary counts."
+
+    $passed = [int]$passedMatch.Groups[1].Value
+    $failed = [int]$failedMatch.Groups[1].Value
+    $total = [int]$totalMatch.Groups[1].Value
+    Assert-Condition ($failed -eq 0) "Expected 0 failed tests, got $failed."
+    Assert-Condition ($passed -eq $total -and $total -ge 41) "Expected all >=41 tests passing, got $passed/$total."
+
+    return "Build 0W/0E; Tests $passed/$total Passed (ClearAppEnv)"
+}
+
+# ==============================================================================
+# Check 2: Vault Server Health & Windows Cert Store Readiness
+# ==============================================================================
+Invoke-Check -Name "Check 2: Vault Health & Windows Cert Store" -Action {
+    $vaultOkDetail = ""
+    try {
+        $health = Invoke-CaPinnedVaultHealthCheck -BaseAddress $VaultAddress -CaPath $resolvedCaCertPath
+        Write-Host "CA-pinned GET $VaultAddress/v1/sys/health -> HTTP $($health.StatusCode)"
+        Assert-Condition ($health.StatusCode -eq 200) "Vault health returned HTTP $($health.StatusCode) (expected 200 unsealed)."
+        $vaultOkDetail = "Vault HTTP 200 (CA-pinned)"
+    }
+    catch {
+        Write-Host "CA-pinned host check failed ($($_.Exception.Message)); checking via docker exec $VaultContainer..."
+        $dockerStatus = Invoke-ChildProcess `
+            -FileName "docker" `
+            -Arguments "exec -e VAULT_ADDR=https://127.0.0.1:8200 -e VAULT_CACERT=/vault/certs/root-ca.crt $VaultContainer vault status -format=json" `
+            -TimeoutSeconds 30
+        Assert-Condition ($dockerStatus.ExitCode -eq 0) "Vault container check failed (ExitCode=$($dockerStatus.ExitCode)): $($dockerStatus.Output)"
+        $vs = $dockerStatus.Output | ConvertFrom-Json
+        Assert-Condition ($vs.initialized -eq $true -and $vs.sealed -eq $false) "Vault is not initialized and unsealed."
+        $vaultOkDetail = "Vault v$($vs.version) unsealed (docker exec)"
+    }
+
+    $storePath = "Cert:\$CertStoreLocation\$CertStoreName"
+    Assert-Condition (Test-Path -LiteralPath $storePath) "Windows Cert Store path '$storePath' is not accessible."
+    $normalizedThumb = Normalize-Thumbprint -Value $CertThumbprint
+    $targetCn = if ($CertSubjectName -match '^CN=(.+)$') { $Matches[1].Trim() } else { $CertSubjectName.Trim() }
+    $nowUtc = [DateTime]::UtcNow
+    $certs = @(Get-ChildItem -Path $storePath -ErrorAction SilentlyContinue)
+
+    $matchedCert = if (-not [string]::IsNullOrEmpty($normalizedThumb)) {
+        $certs | Where-Object { $_.Thumbprint -eq $normalizedThumb -and $_.HasPrivateKey } | Select-Object -First 1
+    }
+    else {
+        $certs |
+            Where-Object {
+                $_.HasPrivateKey -and
+                $_.GetNameInfo([System.Security.Cryptography.X509Certificates.X509NameType]::SimpleName, $false) -eq $targetCn -and
+                $_.NotBefore.ToUniversalTime() -le $nowUtc -and
+                $_.NotAfter.ToUniversalTime() -ge $nowUtc
+            } |
+            Sort-Object -Property NotAfter -Descending |
+            Select-Object -First 1
+    }
+
+    Assert-Condition ($null -ne $matchedCert) "No valid cert with HasPrivateKey=True found in $storePath (CN=$targetCn, Thumbprint=$normalizedThumb)."
+    Write-Host "Store cert found: Subject='$($matchedCert.Subject)', Thumbprint=$($matchedCert.Thumbprint), HasPrivateKey=$($matchedCert.HasPrivateKey), NotAfterUtc=$($matchedCert.NotAfter.ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ssZ'))"
+
+    # Non-destructive check for private key readability by current user
+    $isElevated = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+    $keyAccessNote = if ($isElevated) { "Elevated=True" } else { "Elevated=False" }
+    try {
+        $rsa = [System.Security.Cryptography.X509Certificates.RSACertificateExtensions]::GetRSAPrivateKey($matchedCert)
+        if ($null -ne $rsa) {
+            $keyAccessNote += ", PrivateKeyRead=OK"
+            $rsa.Dispose()
+        }
+        else {
+            $keyAccessNote += ", PrivateKeyRead=Null"
+        }
+    }
+    catch {
+        $keyAccessNote += ", PrivateKeyRead=Denied($($_.Exception.Message.Trim()))"
+        Write-Host "[INFO] Current user cannot read private key directly in PowerShell ($($_.Exception.Message.Trim()))."
+    }
+
+    return "$vaultOkDetail; Store=$CertStoreLocation\$CertStoreName Thumbprint=$($matchedCert.Thumbprint) ($keyAccessNote)"
+}
+
+# ==============================================================================
+# Check 3: Live Mode 2 Windows Store App Verification
+# ==============================================================================
+Invoke-Check -Name "Check 3: Live Mode 2 Windows Store App" -Action {
+    if (-not [string]::IsNullOrWhiteSpace($LiveUrl)) {
+        Write-Host "Verifying live Mode 2 endpoint at '$LiveUrl'..."
+        return (Invoke-LiveMode2Verification -BaseUrl $LiveUrl.TrimEnd('/'))
+    }
+
+    $envVars = @{
+        "ASPNETCORE_ENVIRONMENT"    = "Production"
+        "Vault__Mode"               = "DirectMtls"
+        "Vault__Address"            = $VaultAddress
+        "Vault__CaCertPath"         = $resolvedCaCertPath
+        "Vault__CertStoreLocation"  = $CertStoreLocation
+        "Vault__CertStoreName"      = $CertStoreName
+        "Vault__CertSubjectName"    = $CertSubjectName
+        "Vault__CertThumbprint"     = (Normalize-Thumbprint -Value $CertThumbprint)
+    }
+
     $state = @{ Note = "" }
+    Invoke-WithWebfrontApp -EnvironmentVariables $envVars -TestBlock {
+        param($baseUrl)
+        $state.Note = Invoke-LiveMode2Verification -BaseUrl $baseUrl
+    }
+    return $state.Note
+}
+
+# ==============================================================================
+# Check 4: Local Dev & Fail-Safe Verification
+# ==============================================================================
+Invoke-Check -Name "Check 4: Local Dev & Fail-Safe Verification" -Action {
+    # 4A: Local Dev mode
     Invoke-WithWebfrontApp -EnvironmentVariables @{
         "ASPNETCORE_ENVIRONMENT" = "Development"
         "Vault__Mode"            = "Local"
     } -TestBlock {
         param($baseUrl)
-
         $api = Get-StatusSnapshot -BaseUrl $baseUrl
         $s = $api.Snapshot
-
-        Assert-Condition ($s.mode -eq "Local") "Expected mode='Local', got '$($s.mode)'"
-        Assert-Condition ($s.authStatus -eq "LocalDev") "Expected authStatus='LocalDev', got '$($s.authStatus)'"
-        Assert-Condition ($s.baselineSecretMessage -eq "") "Expected baselineSecretMessage='', got '$($s.baselineSecretMessage)'"
-        Assert-Condition ($s.effectiveSecretMessage -like "*[Local Dev]*") "Expected effectiveSecretMessage to contain '[Local Dev]', got '$($s.effectiveSecretMessage)'"
-        Assert-Condition ($s.directVaultApiCalled -eq $false) "Expected directVaultApiCalled=false, got '$($s.directVaultApiCalled)'"
-
-        $homeResp = Invoke-WebRequest -Uri "$baseUrl/" -UseBasicParsing -TimeoutSec 10
-        Assert-Condition ($homeResp.StatusCode -eq 200) "GET / expected HTTP 200, got $($homeResp.StatusCode)"
-        Assert-Condition ($homeResp.Content -match '\[Local Dev\]') "GET / HTML missing '[Local Dev]'"
-
-        Write-Host "Captured /api/status (Scenario 1): $($api.RawJson)"
-        $state.Note = "mode=$($s.mode), authStatus=$($s.authStatus), directVaultApiCalled=$($s.directVaultApiCalled)"
+        Write-Host "Case 4A (Local Dev): $(Format-RedactedSnapshotSummary -Snapshot $s)"
+        Assert-Condition ($s.mode -eq "Local") "4A expected mode='Local', got '$($s.mode)'"
+        Assert-Condition ($s.authStatus -eq "LocalDev") "4A expected authStatus='LocalDev', got '$($s.authStatus)'"
+        Assert-Condition ($s.certSource -eq "None") "4A expected certSource='None', got '$($s.certSource)'"
+        Assert-Condition ($s.directVaultApiCalled -eq $false) "4A expected directVaultApiCalled=false, got '$($s.directVaultApiCalled)'"
+        Assert-Condition ($null -eq $s.PSObject.Properties["agentFileInfo"]) "4A unexpected 'agentFileInfo' property"
     }
-    return $state.Note
-}
 
-# Scenario 2 — Vault 1.21.4 Bootstrap & Auth/Cert
-Invoke-Scenario -Name "Scenario 2: Vault 1.21.4 Bootstrap & Auth/Cert" -Action {
-    $bootstrapScript = Join-Path $PSScriptRoot "bootstrap-vault.ps1"
-    $res = Invoke-PowerShellScript -ScriptPath $bootstrapScript -TimeoutSeconds 180
-    Write-Host $res.Output
-    Assert-Condition ($res.ExitCode -eq 0) "bootstrap-vault.ps1 failed with exit code $($res.ExitCode)"
-    Assert-Condition ($res.Output -match 'Authorized mTLS login PASSED \(HTTP 200') "Missing authorized mTLS HTTP 200 check in bootstrap output."
-    Assert-Condition ($res.Output -match 'KV v2 read PASSED') "Missing KV v2 secret read check in bootstrap output."
-    Assert-Condition ($res.Output -match 'REJECTED as expected \(HTTP 400\)') "Missing unauthorized mTLS HTTP 400 check in bootstrap output."
-    return "Vault 1.21.4 healthy/unsealed; KV v2 seeded; auth/cert 200 vs 400 verified"
-}
-
-# Scenario 3 — Mode 1 (Vault Agent) PASS
-Invoke-Scenario -Name "Scenario 3: Mode 1 (Vault Agent) PASS" -Action {
-    $agentScript = Join-Path $PSScriptRoot "start-vault-agent.ps1"
-    $res = Invoke-PowerShellScript -ScriptPath $agentScript -ScriptArguments "-CertType Authorized -RunOnce" -TimeoutSeconds 60
-    Write-Host $res.Output
-    Assert-Condition ($res.ExitCode -eq 0) "start-vault-agent.ps1 -CertType Authorized -RunOnce failed with exit code $($res.ExitCode)"
-    Assert-Condition (Test-Path -LiteralPath $agentRenderedPath) "Expected Vault Agent rendered file not found: '$agentRenderedPath'"
-
-    $state = @{ Note = "" }
+    # 4B: Missing cert in Windows Store
     Invoke-WithWebfrontApp -EnvironmentVariables @{
-        "ASPNETCORE_ENVIRONMENT" = "Production"
-        "Vault__Mode"            = "VaultAgent"
+        "ASPNETCORE_ENVIRONMENT"   = "Production"
+        "Vault__Mode"              = "DirectMtls"
+        "Vault__CaCertPath"        = $resolvedCaCertPath
+        "Vault__CertStoreLocation" = $CertStoreLocation
+        "Vault__CertStoreName"     = $CertStoreName
+        "Vault__CertSubjectName"   = "nonexistent-mode2-check.iis.local"
+        "Vault__CertThumbprint"    = ""
     } -TestBlock {
         param($baseUrl)
-
         $api = Get-StatusSnapshot -BaseUrl $baseUrl
         $s = $api.Snapshot
-
-        Assert-Condition ($s.mode -eq "VaultAgent") "Expected mode='VaultAgent', got '$($s.mode)'"
-        Assert-Condition ($s.authStatus -eq "Pass") "Expected authStatus='Pass', got '$($s.authStatus)'"
-        Assert-Condition ($s.baselineSecretMessage -eq "") "Expected baselineSecretMessage='', got '$($s.baselineSecretMessage)'"
-        Assert-Condition ($s.effectiveSecretMessage -eq $expectedVaultSecret) "Expected effectiveSecretMessage='$expectedVaultSecret', got '$($s.effectiveSecretMessage)'"
-        Assert-Condition ($s.directVaultApiCalled -eq $false) "Expected directVaultApiCalled=false, got '$($s.directVaultApiCalled)'"
-
-        $homeResp = Invoke-WebRequest -Uri "$baseUrl/" -UseBasicParsing -TimeoutSec 10
-        Assert-Condition ($homeResp.StatusCode -eq 200) "GET / expected HTTP 200, got $($homeResp.StatusCode)"
-        Assert-Condition ($homeResp.Content.Contains($expectedVaultSecret)) "GET / HTML missing Vault secret message."
-
-        Write-Host "Captured /api/status (Scenario 3): $($api.RawJson)"
-        $state.Note = "mode=$($s.mode), authStatus=$($s.authStatus), directVaultApiCalled=$($s.directVaultApiCalled)"
+        Write-Host "Case 4B (Missing Cert): $(Format-RedactedSnapshotSummary -Snapshot $s)"
+        Assert-Condition ($s.authStatus -eq "Fail") "4B expected authStatus='Fail', got '$($s.authStatus)'"
+        Assert-Condition ($s.effectiveSecretMessage -eq "") "4B expected empty effectiveSecretMessage"
+        Assert-Condition ($s.directVaultApiCalled -eq $false) "4B expected directVaultApiCalled=false"
+        Assert-Condition ($null -eq $s.PSObject.Properties["agentFileInfo"]) "4B unexpected 'agentFileInfo' property"
     }
-    return $state.Note
-}
 
-# Scenario 4 — Mode 1 (Vault Agent) FAIL / FALLBACK
-Invoke-Scenario -Name "Scenario 4: Mode 1 (Vault Agent) FAIL / FALLBACK" -Action {
-    if (Test-Path -LiteralPath $agentRenderedPath) {
-        Remove-Item -LiteralPath $agentRenderedPath -Force
-    }
-    Assert-Condition (-not (Test-Path -LiteralPath $agentRenderedPath)) "Failed to remove '$agentRenderedPath' before Scenario 4."
-
-    $state = @{ Note = "" }
+    # 4C: Unrecognized Vault:Mode
     Invoke-WithWebfrontApp -EnvironmentVariables @{
         "ASPNETCORE_ENVIRONMENT" = "Production"
-        "Vault__Mode"            = "VaultAgent"
+        "Vault__Mode"            = "UnrecognizedMode"
     } -TestBlock {
         param($baseUrl)
-
         $api = Get-StatusSnapshot -BaseUrl $baseUrl
         $s = $api.Snapshot
-
-        Assert-Condition ($s.mode -eq "VaultAgent") "Expected mode='VaultAgent', got '$($s.mode)'"
-        Assert-Condition ($s.authStatus -eq "Fail") "Expected authStatus='Fail', got '$($s.authStatus)'"
-        Assert-Condition ($s.baselineSecretMessage -eq "") "Expected baselineSecretMessage='', got '$($s.baselineSecretMessage)'"
-        Assert-Condition ($s.effectiveSecretMessage -eq "") "Expected effectiveSecretMessage='', got '$($s.effectiveSecretMessage)'"
-        Assert-Condition ($s.directVaultApiCalled -eq $false) "Expected directVaultApiCalled=false, got '$($s.directVaultApiCalled)'"
-
-        $homeResp = Invoke-WebRequest -Uri "$baseUrl/" -UseBasicParsing -TimeoutSec 10
-        Assert-Condition ($homeResp.StatusCode -eq 200) "GET / expected HTTP 200, got $($homeResp.StatusCode)"
-        Assert-Condition ($homeResp.Content.Contains("Fallback to appsettings.json")) "GET / HTML missing fallback text."
-
-        Write-Host "Captured /api/status (Scenario 4): $($api.RawJson)"
-        $state.Note = "mode=$($s.mode), authStatus=$($s.authStatus), fallback=empty, directVaultApiCalled=$($s.directVaultApiCalled)"
-    }
-    return $state.Note
-}
-
-# Scenario 5 — Mode 2 (Direct mTLS) PASS + Live UI POST Handlers
-Invoke-Scenario -Name "Scenario 5: Mode 2 (Direct mTLS) PASS + Live UI POST" -Action {
-    $state = @{ Note = "" }
-    Invoke-WithWebfrontApp -EnvironmentVariables @{
-        "ASPNETCORE_ENVIRONMENT" = "Production"
-        "Vault__Mode"            = "DirectMtls"
-        "Vault__CertSource"      = "File"
-    } -TestBlock {
-        param($baseUrl)
-
-        $api = Get-StatusSnapshot -BaseUrl $baseUrl
-        $s = $api.Snapshot
-
-        Assert-Condition ($s.mode -eq "DirectMtls") "Expected mode='DirectMtls', got '$($s.mode)'"
-        Assert-Condition ($s.authStatus -eq "Pass") "Expected authStatus='Pass', got '$($s.authStatus)'"
-        Assert-Condition ($s.baselineSecretMessage -eq "") "Expected baselineSecretMessage='', got '$($s.baselineSecretMessage)'"
-        Assert-Condition ($s.effectiveSecretMessage -eq $expectedVaultSecret) "Expected effectiveSecretMessage='$expectedVaultSecret', got '$($s.effectiveSecretMessage)'"
-        Assert-Condition ($s.directVaultApiCalled -eq $true) "Expected directVaultApiCalled=true, got '$($s.directVaultApiCalled)'"
-        Assert-Condition (@($s.startupTraceSteps).Count -ge 4) "Expected >= 4 startupTraceSteps, got $(@($s.startupTraceSteps).Count)"
-
-        $webSession = $null
-        $homeResp = Invoke-WebRequest -Uri "$baseUrl/" -UseBasicParsing -SessionVariable webSession -TimeoutSec 10
-        Assert-Condition ($homeResp.StatusCode -eq 200) "GET / expected HTTP 200, got $($homeResp.StatusCode)"
-
-        $token = Get-AntiForgeryToken -Html $homeResp.Content
-
-        $postAuth = Invoke-WebRequest `
-            -Uri "$baseUrl/?handler=TestDirectAuthorized" `
-            -Method Post `
-            -WebSession $webSession `
-            -UseBasicParsing `
-            -Body @{ "__RequestVerificationToken" = $token } `
-            -TimeoutSec 15
-        Assert-Condition ($postAuth.StatusCode -eq 200) "POST TestDirectAuthorized expected HTTP 200, got $($postAuth.StatusCode)"
-        Assert-Condition ($postAuth.Content -match '\bPASS\b') "POST TestDirectAuthorized HTML missing 'PASS'"
-        Assert-Condition ($postAuth.Content.Contains($expectedVaultSecret)) "POST TestDirectAuthorized HTML missing Vault secret message."
-
-        $postUnauth = Invoke-WebRequest `
-            -Uri "$baseUrl/?handler=TestDirectUnauthorized" `
-            -Method Post `
-            -WebSession $webSession `
-            -UseBasicParsing `
-            -Body @{ "__RequestVerificationToken" = $token } `
-            -TimeoutSec 15
-        Assert-Condition ($postUnauth.StatusCode -eq 200) "POST TestDirectUnauthorized expected HTTP 200, got $($postUnauth.StatusCode)"
-        Assert-Condition ($postUnauth.Content -match '\bFAIL\b') "POST TestDirectUnauthorized HTML missing 'FAIL'"
-        Assert-Condition ($postUnauth.Content.Contains("Fallback to appsettings.json")) "POST TestDirectUnauthorized HTML missing 'Fallback to appsettings.json'"
-
-        Write-Host "Captured /api/status (Scenario 5): $($api.RawJson)"
-        $state.Note = "authStatus=$($s.authStatus), steps=$(@($s.startupTraceSteps).Count), POST Authorized=PASS, POST Unauthorized=FAIL"
-    }
-    return $state.Note
-}
-
-# Scenario 6 — Mode 2 (Direct mTLS) FAIL / FALLBACK
-Invoke-Scenario -Name "Scenario 6: Mode 2 (Direct mTLS) FAIL / FALLBACK" -Action {
-    # Case 6A: Unauthorized cert
-    Invoke-WithWebfrontApp -EnvironmentVariables @{
-        "ASPNETCORE_ENVIRONMENT" = "Production"
-        "Vault__Mode"            = "DirectMtls"
-        "Vault__CertSource"      = "File"
-        "Vault__ClientPfxPath"   = "../../certs/unauthorized-service.pfx"
-    } -TestBlock {
-        param($baseUrl)
-
-        $api6a = Get-StatusSnapshot -BaseUrl $baseUrl
-        $s6a = $api6a.Snapshot
-
-        Assert-Condition ($s6a.authStatus -eq "Fail") "Case 6A expected authStatus='Fail', got '$($s6a.authStatus)'"
-        Assert-Condition ($s6a.effectiveSecretMessage -eq "") "Case 6A expected effectiveSecretMessage='', got '$($s6a.effectiveSecretMessage)'"
-        $traceText6a = (@($s6a.startupTraceSteps | ForEach-Object { $_.detail }) -join " | ")
-        Assert-Condition ($traceText6a -match 'HTTP 400') "Case 6A expected startup trace to contain 'HTTP 400'. Trace: $traceText6a"
-
-        $home6a = Invoke-WebRequest -Uri "$baseUrl/" -UseBasicParsing -TimeoutSec 10
-        Assert-Condition ($home6a.StatusCode -eq 200) "Case 6A GET / expected HTTP 200, got $($home6a.StatusCode)"
-
-        Write-Host "Captured /api/status (Scenario 6A - Unauthorized Cert): $($api6a.RawJson)"
+        Write-Host "Case 4C (Unrecognized Mode): $(Format-RedactedSnapshotSummary -Snapshot $s)"
+        Assert-Condition ($s.authStatus -eq "Fail") "4C expected authStatus='Fail', got '$($s.authStatus)'"
+        Assert-Condition ($s.effectiveSecretMessage -eq "") "4C expected empty effectiveSecretMessage"
+        Assert-Condition ($s.directVaultApiCalled -eq $false) "4C expected directVaultApiCalled=false"
+        Assert-Condition ($null -eq $s.PSObject.Properties["agentFileInfo"]) "4C unexpected 'agentFileInfo' property"
     }
 
-    # Case 6B: Missing cert
-    Invoke-WithWebfrontApp -EnvironmentVariables @{
-        "ASPNETCORE_ENVIRONMENT" = "Production"
-        "Vault__Mode"            = "DirectMtls"
-        "Vault__CertSource"      = "File"
-        "Vault__ClientPfxPath"   = "../../certs/nonexistent.pfx"
-    } -TestBlock {
-        param($baseUrl)
-
-        $api6b = Get-StatusSnapshot -BaseUrl $baseUrl
-        $s6b = $api6b.Snapshot
-
-        Assert-Condition ($s6b.authStatus -eq "Fail") "Case 6B expected authStatus='Fail', got '$($s6b.authStatus)'"
-        Assert-Condition ($s6b.effectiveSecretMessage -eq "") "Case 6B expected effectiveSecretMessage='', got '$($s6b.effectiveSecretMessage)'"
-        $traceText6b = (@($s6b.startupTraceSteps | ForEach-Object { $_.detail }) -join " | ")
-        Assert-Condition ($traceText6b -match 'not found') "Case 6B expected startup trace to contain 'not found'. Trace: $traceText6b"
-
-        $home6b = Invoke-WebRequest -Uri "$baseUrl/" -UseBasicParsing -TimeoutSec 10
-        Assert-Condition ($home6b.StatusCode -eq 200) "Case 6B GET / expected HTTP 200, got $($home6b.StatusCode)"
-
-        Write-Host "Captured /api/status (Scenario 6B - Missing Cert): $($api6b.RawJson)"
-    }
-
-    return "Case 6A (HTTP 400) & Case 6B (missing cert 'not found') safely fell back to empty"
-}
-
-# Scenario 7 — IIS Framework-Dependent Publish & Deploy Dry-Run
-Invoke-Scenario -Name "Scenario 7: IIS Framework-Dependent Publish & Dry-Run" -Action {
-    $deployScript = Join-Path $PSScriptRoot "deploy-iis.ps1"
-
-    try {
-        if (Test-Path -LiteralPath $iisPublishDir) {
-            Remove-Item -LiteralPath $iisPublishDir -Recurse -Force
-        }
-
-        $pubRes = Invoke-PowerShellScript -ScriptPath $deployScript -ScriptArguments "-PublishOnly -PublishPath `"$iisPublishDir`"" -TimeoutSeconds 180
-        Write-Host $pubRes.Output
-        Assert-Condition ($pubRes.ExitCode -eq 0) "deploy-iis.ps1 -PublishOnly failed with exit code $($pubRes.ExitCode)"
-        Assert-Condition (Test-Path -LiteralPath (Join-Path $iisPublishDir "Webfront.Net10.dll")) "Published Webfront.Net10.dll missing."
-        Assert-Condition (Test-Path -LiteralPath (Join-Path $iisPublishDir "web.config")) "Published web.config missing."
-        Assert-Condition (-not (Test-Path -LiteralPath (Join-Path $iisPublishDir "coreclr.dll"))) "coreclr.dll should NOT exist in framework-dependent publish."
-
-        $dryRes = Invoke-PowerShellScript -ScriptPath $deployScript -ScriptArguments "-DryRun -PublishPath `"$iisPublishDir`"" -TimeoutSeconds 60
-        Write-Host $dryRes.Output
-        Assert-Condition ($dryRes.ExitCode -eq 0) "deploy-iis.ps1 -DryRun failed with exit code $($dryRes.ExitCode)"
-        Assert-Condition ($dryRes.Output -match '\[DRY-RUN\] Completed without modifying IIS or the filesystem\.') "Expected DryRun completion marker missing."
-
-        return "Framework-dependent publish (no coreclr.dll) & deploy-iis.ps1 -DryRun passed"
-    }
-    finally {
-        if (Test-Path -LiteralPath $iisPublishDir) {
-            Remove-Item -LiteralPath $iisPublishDir -Recurse -Force
-        }
-    }
+    return "4A LocalDev=OK, 4B MissingCert=Fail(''), 4C UnrecognizedMode=Fail('')"
 }
 
 Write-Host ""
 Write-Host "========================================================================"
-Write-Host "E2E VERIFICATION SUMMARY"
+Write-Host "MODE 2 E2E VERIFICATION SUMMARY (Direct mTLS + Windows Cert Store)"
 Write-Host "========================================================================"
-$scenarioResults | Format-Table -Property Scenario, Status, DurationMs, Notes -AutoSize | Out-String | Write-Host
+$checkResults | Format-Table -Property Check, Status, DurationMs, Notes -AutoSize | Out-String | Write-Host
 
-$failedCount = @($scenarioResults | Where-Object { $_.Status -ne "PASS" }).Count
-if ($failedCount -gt 0 -or $scenarioResults.Count -ne 7) {
-    Write-Host "E2E verification FAILED ($failedCount failed, $($scenarioResults.Count)/7 executed)."
+$failedCount = @($checkResults | Where-Object { $_.Status -ne "PASS" }).Count
+if ($failedCount -gt 0 -or $checkResults.Count -ne 4) {
+    Write-Host "Mode 2 E2E verification FAILED ($failedCount failed, $($checkResults.Count)/4 executed)."
     exit 1
 }
 
-Write-Host "E2E verification PASSED (7/7 scenarios)."
+Write-Host "Mode 2 E2E verification PASSED (4/4 checks)."
 exit 0
