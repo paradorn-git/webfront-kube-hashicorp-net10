@@ -13,17 +13,20 @@ public sealed class IndexModel : PageModel
 {
     private readonly IVaultStatusService _statusService;
     private readonly IVaultDirectMtlsClient _directMtlsClient;
+    private readonly IVaultKubernetesAuthClient _kubernetesAuthClient;
     private readonly IVaultAgentFileInspector _agentFileInspector;
     private readonly IOptionsMonitor<VaultOptions> _vaultOptionsMonitor;
 
     public IndexModel(
         IVaultStatusService statusService,
         IVaultDirectMtlsClient directMtlsClient,
+        IVaultKubernetesAuthClient kubernetesAuthClient,
         IVaultAgentFileInspector agentFileInspector,
         IOptionsMonitor<VaultOptions> vaultOptionsMonitor)
     {
         _statusService = statusService;
         _directMtlsClient = directMtlsClient;
+        _kubernetesAuthClient = kubernetesAuthClient;
         _agentFileInspector = agentFileInspector;
         _vaultOptionsMonitor = vaultOptionsMonitor;
     }
@@ -65,6 +68,24 @@ public sealed class IndexModel : PageModel
         => ExecuteDirectTestAsync(
             VaultDirectTestMode.WindowsStore,
             "Direct mTLS Live Test — Windows Certificate Store",
+            cancellationToken);
+
+    public Task<IActionResult> OnPostTestKubernetesAuthorizedAsync(CancellationToken cancellationToken)
+        => ExecuteKubernetesTestAsync(
+            VaultKubernetesTestMode.Authorized,
+            "Kubernetes Auth Live Test — Authorized ServiceAccount JWT",
+            cancellationToken);
+
+    public Task<IActionResult> OnPostTestKubernetesUnauthorizedAsync(CancellationToken cancellationToken)
+        => ExecuteKubernetesTestAsync(
+            VaultKubernetesTestMode.Unauthorized,
+            "Kubernetes Auth Live Test — Unauthorized ServiceAccount JWT",
+            cancellationToken);
+
+    public Task<IActionResult> OnPostTestKubernetesMissingTokenAsync(CancellationToken cancellationToken)
+        => ExecuteKubernetesTestAsync(
+            VaultKubernetesTestMode.MissingToken,
+            "Kubernetes Auth Live Test — Missing ServiceAccount Token",
             cancellationToken);
 
     public IActionResult OnPostInspectAgentFileAsync()
@@ -155,6 +176,20 @@ public sealed class IndexModel : PageModel
 
         LiveTestActionTitle = actionTitle;
         LiveTestResult = await _directMtlsClient.ExecuteAsync(options, testMode, cancellationToken);
+
+        return Page();
+    }
+
+    private async Task<IActionResult> ExecuteKubernetesTestAsync(
+        VaultKubernetesTestMode testMode,
+        string actionTitle,
+        CancellationToken cancellationToken)
+    {
+        Snapshot = _statusService.GetSnapshot();
+        var options = _vaultOptionsMonitor.CurrentValue;
+
+        LiveTestActionTitle = actionTitle;
+        LiveTestResult = await _kubernetesAuthClient.ExecuteAsync(options, testMode, cancellationToken);
 
         return Page();
     }

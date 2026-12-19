@@ -57,6 +57,7 @@ public sealed class VaultStatusService : IVaultStatusService
                 break;
 
             case VaultMode.DirectMtls:
+            case VaultMode.KubernetesAuth:
                 authStatus = startupState.AuthStatus == VaultAuthStatus.Pass && !string.IsNullOrWhiteSpace(effectiveSecretMessage)
                     ? VaultAuthStatus.Pass
                     : VaultAuthStatus.Fail;
@@ -67,10 +68,14 @@ public sealed class VaultStatusService : IVaultStatusService
                 break;
         }
 
+        var effectiveCertSource = mode == VaultMode.KubernetesAuth
+            ? "KubernetesServiceAccount"
+            : vaultOptions.ResolveCertSource().ToString();
+
         return new VaultDashboardSnapshot(
             EnvironmentName: _hostEnvironment.EnvironmentName,
             Mode: mode.ToString(),
-            CertSource: vaultOptions.ResolveCertSource().ToString(),
+            CertSource: effectiveCertSource,
             VaultAddress: vaultOptions.Address,
             BaselineSecretMessage: baselineSecretMessage,
             EffectiveSecretMessage: effectiveSecretMessage,

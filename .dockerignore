@@ -1,0 +1,14 @@
+bin/
+**/bin/
+obj/
+**/obj/
+out/
+.vs/
+.git/
+certs/*.key
+certs/*.pfx
+vault/data/
+vault/init/
+vault/logs/
+tools/
+docs/

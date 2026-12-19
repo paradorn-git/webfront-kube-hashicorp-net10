@@ -1,11 +1,9 @@
 using System.Diagnostics;
 using System.Net.Http.Json;
 using System.Net.Security;
-using System.Security.Authentication;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
-using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -67,7 +65,7 @@ public sealed class VaultDirectMtlsClient : IVaultDirectMtlsClient
             return FailResult(effectiveCertSource, directVaultApiCalled, steps, error);
         }
 
-        using var rootCaResult = LoadRootCaIfRequired(options, _handlerFactory is not null);
+        using var rootCaResult = VaultDiagnosticHelpers.LoadRootCaIfRequired(_certificateLoader, options, _handlerFactory is not null);
         steps.Add(rootCaResult.Step);
         if (!rootCaResult.Success)
         {
@@ -109,7 +107,7 @@ public sealed class VaultDirectMtlsClient : IVaultDirectMtlsClient
                 httpClient.Timeout = TimeSpan.FromSeconds(timeoutSeconds);
 
                 // Step: mTLS Auth Login -> POST /v1/{AuthCertMount}/login
-                var loginPath = $"/v1/{TrimSlashes(options.AuthCertMount, "auth/cert")}/login";
+                var loginPath = $"/v1/{VaultDiagnosticHelpers.TrimSlashes(options.AuthCertMount, "auth/cert")}/login";
                 var loginSw = Stopwatch.StartNew();
                 string? clientToken = null;
 
@@ -140,14 +138,14 @@ public sealed class VaultDirectMtlsClient : IVaultDirectMtlsClient
 
                     if (!loginResponse.IsSuccessStatusCode)
                     {
-                        var vaultError = ExtractVaultErrors(loginBody);
+                        var vaultError = VaultDiagnosticHelpers.ExtractVaultErrors(loginBody);
                         var detail = $"POST {loginPath} returned HTTP {(int)loginResponse.StatusCode} ({loginResponse.ReasonPhrase}). {vaultError}".Trim();
                         steps.Add(Step("mTLS Auth Login", "Fail", loginSw.ElapsedMilliseconds, detail));
                         steps.Add(Step("Result / Fallback", "Fail", 0, "Vault mTLS login rejected; falling back to empty baseline secret (\"\")."));
                         return FailResult(effectiveCertSource, directVaultApiCalled, steps, detail);
                     }
 
-                    if (!TryParseLoginResponse(loginBody, out clientToken, out var policies, out var parseError))
+                    if (!VaultDiagnosticHelpers.TryParseLoginResponse(loginBody, out clientToken, out var policies, out var parseError))
                     {
                         var detail = $"POST {loginPath} returned HTTP {(int)loginResponse.StatusCode} but response was invalid: {parseError}";
                         steps.Add(Step("mTLS Auth Login", "Fail", loginSw.ElapsedMilliseconds, detail));
@@ -162,7 +160,7 @@ public sealed class VaultDirectMtlsClient : IVaultDirectMtlsClient
                         loginSw.ElapsedMilliseconds,
                         $"POST {loginPath} succeeded (HTTP {(int)loginResponse.StatusCode}; client_token=[REDACTED]; policies=[{policiesSummary}])."));
                 }
-                catch (Exception ex) when (IsHandledVaultException(ex, cancellationToken))
+                catch (Exception ex) when (VaultDiagnosticHelpers.IsHandledVaultException(ex, cancellationToken))
                 {
                     loginSw.Stop();
                     if (caPinningRecorded && caPinningStatus is not null && caPinningDetail is not null)
@@ -179,7 +177,7 @@ public sealed class VaultDirectMtlsClient : IVaultDirectMtlsClient
                 }
 
                 // Step: KV v2 Secret Read -> GET /v1/{KvMount}/data/{SecretPath}
-                var kvPath = $"/v1/{TrimSlashes(options.KvMount, "secret")}/data/{TrimSlashes(options.SecretPath, "webfront-net10")}";
+                var kvPath = $"/v1/{VaultDiagnosticHelpers.TrimSlashes(options.KvMount, "secret")}/data/{VaultDiagnosticHelpers.TrimSlashes(options.SecretPath, "webfront-net10")}";
                 var kvSw = Stopwatch.StartNew();
 
                 try
@@ -194,14 +192,14 @@ public sealed class VaultDirectMtlsClient : IVaultDirectMtlsClient
 
                     if (!kvResponse.IsSuccessStatusCode)
                     {
-                        var vaultError = ExtractVaultErrors(kvBody);
+                        var vaultError = VaultDiagnosticHelpers.ExtractVaultErrors(kvBody);
                         var detail = $"GET {kvPath} returned HTTP {(int)kvResponse.StatusCode} ({kvResponse.ReasonPhrase}). {vaultError}".Trim();
                         steps.Add(Step("KV v2 Secret Read", "Fail", kvSw.ElapsedMilliseconds, detail));
                         steps.Add(Step("Result / Fallback", "Fail", 0, "KV v2 secret read rejected; falling back to empty baseline secret (\"\")."));
                         return FailResult(effectiveCertSource, directVaultApiCalled, steps, detail);
                     }
 
-                    if (!TryParseKvV2Response(kvBody, out var secretMessage, out var secretSource, out var kvParseError))
+                    if (!VaultDiagnosticHelpers.TryParseKvV2Response(kvBody, out var secretMessage, out var secretSource, out var kvParseError))
                     {
                         var detail = $"GET {kvPath} returned HTTP {(int)kvResponse.StatusCode} but payload was invalid: {kvParseError}";
                         steps.Add(Step("KV v2 Secret Read", "Fail", kvSw.ElapsedMilliseconds, detail));
@@ -231,7 +229,7 @@ public sealed class VaultDirectMtlsClient : IVaultDirectMtlsClient
                         Steps: steps,
                         ErrorSummary: null);
                 }
-                catch (Exception ex) when (IsHandledVaultException(ex, cancellationToken))
+                catch (Exception ex) when (VaultDiagnosticHelpers.IsHandledVaultException(ex, cancellationToken))
                 {
                     kvSw.Stop();
                     var safeMessage = FormatExceptionDetail(ex, options);
@@ -243,36 +241,13 @@ public sealed class VaultDirectMtlsClient : IVaultDirectMtlsClient
                 }
             }
         }
-        catch (Exception ex) when (IsHandledVaultException(ex, cancellationToken))
+        catch (Exception ex) when (VaultDiagnosticHelpers.IsHandledVaultException(ex, cancellationToken))
         {
             var safeMessage = FormatExceptionDetail(ex, options);
             steps.Add(Step("Direct mTLS Client", "Fail", 0, safeMessage));
             steps.Add(Step("Result / Fallback", "Fail", 0, "Unexpected mTLS error; falling back to empty baseline secret (\"\")."));
             return FailResult(effectiveCertSource, directVaultApiCalled, steps, safeMessage);
         }
-    }
-
-    private CertificateLoadResult LoadRootCaIfRequired(VaultOptions options, bool usingCustomHandlerFactory)
-    {
-        if (usingCustomHandlerFactory && string.IsNullOrWhiteSpace(options.CaCertPath))
-        {
-            return new CertificateLoadResult(
-                success: true,
-                certificate: null,
-                step: Step("Root CA Load", "Skipped", 0, "Mock HttpMessageHandler active with no CaCertPath configured."));
-        }
-
-        var caResult = _certificateLoader.LoadRootCaCertificate(options.CaCertPath);
-        if (!caResult.Success && usingCustomHandlerFactory)
-        {
-            // Allow unit tests using mock handlers without physical CA files on disk to proceed.
-            return new CertificateLoadResult(
-                success: true,
-                certificate: null,
-                step: Step("Root CA Load", "Skipped", 0, "Mock HttpMessageHandler active; physical Root CA file skipped."));
-        }
-
-        return caResult;
     }
 
     private static SocketsHttpHandler CreateMtlsSocketsHandler(
@@ -381,224 +356,12 @@ public sealed class VaultDirectMtlsClient : IVaultDirectMtlsClient
         }
     }
 
-    private static bool TryParseLoginResponse(
-        string json,
-        out string? clientToken,
-        out List<string> policies,
-        out string error)
-    {
-        clientToken = null;
-        policies = [];
-        error = string.Empty;
-
-        try
-        {
-            using var doc = JsonDocument.Parse(json);
-            if (!doc.RootElement.TryGetProperty("auth", out var authElement) ||
-                authElement.ValueKind != JsonValueKind.Object)
-            {
-                error = "Missing 'auth' object in Vault login response.";
-                return false;
-            }
-
-            if (!authElement.TryGetProperty("client_token", out var tokenElement) ||
-                tokenElement.ValueKind != JsonValueKind.String)
-            {
-                error = "Missing 'auth.client_token' in Vault login response.";
-                return false;
-            }
-
-            clientToken = tokenElement.GetString();
-            if (string.IsNullOrWhiteSpace(clientToken))
-            {
-                error = "Vault returned an empty 'auth.client_token'.";
-                return false;
-            }
-
-            if (authElement.TryGetProperty("policies", out var policiesElement) &&
-                policiesElement.ValueKind == JsonValueKind.Array)
-            {
-                foreach (var item in policiesElement.EnumerateArray())
-                {
-                    if (item.ValueKind == JsonValueKind.String && item.GetString() is { Length: > 0 } p)
-                    {
-                        policies.Add(p);
-                    }
-                }
-            }
-
-            return true;
-        }
-        catch (JsonException ex)
-        {
-            error = $"Invalid JSON in Vault login response: {ex.Message}";
-            return false;
-        }
-    }
-
-    private static bool TryParseKvV2Response(
-        string json,
-        out string secretMessage,
-        out string secretSource,
-        out string error)
-    {
-        secretMessage = string.Empty;
-        secretSource = "HashiCorp Vault KV v2";
-        error = string.Empty;
-
-        try
-        {
-            using var doc = JsonDocument.Parse(json);
-            if (!doc.RootElement.TryGetProperty("data", out var outerData) ||
-                outerData.ValueKind != JsonValueKind.Object)
-            {
-                error = "Missing 'data' object in Vault KV v2 response.";
-                return false;
-            }
-
-            if (!outerData.TryGetProperty("data", out var innerData) ||
-                innerData.ValueKind != JsonValueKind.Object)
-            {
-                error = "Missing 'data.data' object in Vault KV v2 response.";
-                return false;
-            }
-
-            if (TryGetPropertyIgnoreCase(innerData, "VaultSecretMessage", out var msgElement) &&
-                msgElement.ValueKind == JsonValueKind.String)
-            {
-                secretMessage = msgElement.GetString() ?? string.Empty;
-            }
-
-            if (string.IsNullOrWhiteSpace(secretMessage))
-            {
-                error = "Vault KV v2 secret 'VaultSecretMessage' is missing or empty.";
-                return false;
-            }
-
-            if (TryGetPropertyIgnoreCase(innerData, "SecretSource", out var srcElement) &&
-                srcElement.ValueKind == JsonValueKind.String &&
-                !string.IsNullOrWhiteSpace(srcElement.GetString()))
-            {
-                secretSource = srcElement.GetString()!;
-            }
-
-            return true;
-        }
-        catch (JsonException ex)
-        {
-            error = $"Invalid JSON in Vault KV v2 response: {ex.Message}";
-            return false;
-        }
-    }
-
-    private static bool TryGetPropertyIgnoreCase(JsonElement obj, string propertyName, out JsonElement value)
-    {
-        if (obj.TryGetProperty(propertyName, out value))
-        {
-            return true;
-        }
-
-        foreach (var prop in obj.EnumerateObject())
-        {
-            if (string.Equals(prop.Name, propertyName, StringComparison.OrdinalIgnoreCase))
-            {
-                value = prop.Value;
-                return true;
-            }
-        }
-
-        value = default;
-        return false;
-    }
-
-    private static string ExtractVaultErrors(string responseBody)
-    {
-        if (string.IsNullOrWhiteSpace(responseBody))
-        {
-            return string.Empty;
-        }
-
-        try
-        {
-            using var doc = JsonDocument.Parse(responseBody);
-            if (doc.RootElement.TryGetProperty("errors", out var errorsElement) &&
-                errorsElement.ValueKind == JsonValueKind.Array)
-            {
-                var errors = errorsElement.EnumerateArray()
-                    .Where(e => e.ValueKind == JsonValueKind.String)
-                    .Select(e => e.GetString())
-                    .Where(s => !string.IsNullOrWhiteSpace(s))
-                    .ToList();
-
-                if (errors.Count > 0)
-                {
-                    return $"Vault errors: [{string.Join("; ", errors)}]";
-                }
-            }
-        }
-        catch (JsonException)
-        {
-            // Fall through to truncated raw text
-        }
-
-        var trimmed = responseBody.Trim();
-        return trimmed.Length > 200 ? trimmed[..200] + "..." : trimmed;
-    }
-
-    private static bool IsHandledVaultException(Exception ex, CancellationToken callerToken)
-    {
-        if (ex is OperationCanceledException && callerToken.IsCancellationRequested)
-        {
-            return true;
-        }
-
-        return ex is HttpRequestException
-            or AuthenticationException
-            or TaskCanceledException
-            or OperationCanceledException
-            or CryptographicException
-            or JsonException
-            or UriFormatException
-            or InvalidOperationException;
-    }
-
     private static string FormatExceptionDetail(Exception ex, VaultOptions options)
     {
-        var messages = new List<string>();
-        for (var current = ex; current is not null; current = current.InnerException)
-        {
-            if (!string.IsNullOrWhiteSpace(current.Message))
-            {
-                var formatted = $"{current.GetType().Name}: {current.Message}";
-                if (!messages.Contains(formatted))
-                {
-                    messages.Add(formatted);
-                }
-            }
-        }
-
-        var combined = string.Join(" -> ", messages);
-        return SanitizeSecrets(combined, options);
-    }
-
-    private static string SanitizeSecrets(string text, VaultOptions options)
-    {
-        if (string.IsNullOrEmpty(text))
-        {
-            return text;
-        }
-
-        if (!string.IsNullOrEmpty(options.ClientPfxPassword))
-        {
-            text = text.Replace(options.ClientPfxPassword, "[REDACTED]", StringComparison.Ordinal);
-        }
-
-        if (!string.IsNullOrEmpty(options.UnauthorizedPfxPassword))
-        {
-            text = text.Replace(options.UnauthorizedPfxPassword, "[REDACTED]", StringComparison.Ordinal);
-        }
-
-        return text;
+        return VaultDiagnosticHelpers.FormatExceptionDetail(
+            ex,
+            options.ClientPfxPassword,
+            options.UnauthorizedPfxPassword);
     }
 
     private static string ResolveEffectiveCertSourceName(VaultOptions options, VaultDirectTestMode testMode)
@@ -614,15 +377,9 @@ public sealed class VaultDirectMtlsClient : IVaultDirectMtlsClient
         };
     }
 
-    private static string TrimSlashes(string? value, string fallback)
-    {
-        var effective = string.IsNullOrWhiteSpace(value) ? fallback : value.Trim();
-        return effective.Trim('/');
-    }
-
     private static DiagnosticTraceStep Step(string name, string status, long durationMs, string detail)
     {
-        return new DiagnosticTraceStep(name, status, durationMs, detail, DateTimeOffset.UtcNow);
+        return VaultDiagnosticHelpers.Step(name, status, durationMs, detail);
     }
 
     private static VaultDiagnosticResult FailResult(

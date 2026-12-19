@@ -1,0 +1,123 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: webfront-k8s-vault-agent
+  namespace: webfront
+  labels:
+    app: webfront-k8s-vault-agent
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: webfront-k8s-vault-agent
+  template:
+    metadata:
+      labels:
+        app: webfront-k8s-vault-agent
+    spec:
+      serviceAccountName: webfront-net10-sa
+      securityContext:
+        fsGroup: 1654
+      initContainers:
+        - name: vault-agent-init
+          image: hashicorp/vault:1.21.4
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            runAsUser: 100
+            runAsGroup: 1000
+          command:
+            - vault
+            - agent
+            - -config=/vault/config/vault-agent-init.hcl
+          volumeMounts:
+            - name: vault-agent-config
+              mountPath: /vault/config
+              readOnly: true
+            - name: vault-root-ca
+              mountPath: /vault/certs
+              readOnly: true
+            - name: vault-secrets
+              mountPath: /vault/secrets
+      containers:
+        - name: vault-agent-sidecar
+          image: hashicorp/vault:1.21.4
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            runAsUser: 100
+            runAsGroup: 1000
+          command:
+            - vault
+            - agent
+            - -config=/vault/config/vault-agent-sidecar.hcl
+          volumeMounts:
+            - name: vault-agent-config
+              mountPath: /vault/config
+              readOnly: true
+            - name: vault-root-ca
+              mountPath: /vault/certs
+              readOnly: true
+            - name: vault-secrets
+              mountPath: /vault/secrets
+        - name: webfront-net10
+          image: webfront-net10:local
+          imagePullPolicy: Never
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /api/status
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /api/status
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          env:
+            - name: ASPNETCORE_ENVIRONMENT
+              value: "Production"
+            - name: Vault__Mode
+              value: "VaultAgent"
+            - name: Vault__Address
+              value: "https://webfront-vault:8200"
+            - name: Vault__AgentRenderedFilePath
+              value: "/vault/secrets/appsettings.vault.json"
+            - name: Vault__CaCertPath
+              value: "/vault/certs/root-ca.crt"
+          volumeMounts:
+            - name: vault-secrets
+              mountPath: /vault/secrets
+              readOnly: true
+            - name: vault-root-ca
+              mountPath: /vault/certs
+              readOnly: true
+      volumes:
+        - name: vault-agent-config
+          configMap:
+            name: vault-agent-k8s-config
+        - name: vault-root-ca
+          configMap:
+            name: vault-root-ca
+        - name: vault-secrets
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: webfront-k8s-vault-agent
+  namespace: webfront
+  labels:
+    app: webfront-k8s-vault-agent
+spec:
+  type: NodePort
+  selector:
+    app: webfront-k8s-vault-agent
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+      nodePort: 30086
+      protocol: TCP

@@ -7,7 +7,8 @@ public enum VaultMode
 {
     Local,
     VaultAgent,
-    DirectMtls
+    DirectMtls,
+    KubernetesAuth
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter))]
@@ -22,6 +23,7 @@ public static class VaultModes
     public const string Local = nameof(VaultMode.Local);
     public const string VaultAgent = nameof(VaultMode.VaultAgent);
     public const string DirectMtls = nameof(VaultMode.DirectMtls);
+    public const string KubernetesAuth = nameof(VaultMode.KubernetesAuth);
 }
 
 public static class CertSources
@@ -45,6 +47,14 @@ public sealed class VaultOptions
     public string AuthCertMount { get; set; } = "auth/cert";
 
     public string AuthCertRole { get; set; } = "webfront-net10";
+
+    public string AuthKubernetesMount { get; set; } = "auth/kubernetes";
+
+    public string AuthKubernetesRole { get; set; } = "webfront-net10-k8s";
+
+    public string KubernetesTokenPath { get; set; } = "/var/run/secrets/kubernetes.io/serviceaccount/token";
+
+    public string UnauthorizedKubernetesTokenPath { get; set; } = string.Empty;
 
     public string AgentRenderedFilePath { get; set; } = "../../vault/agent/appsettings.vault.json";
 
