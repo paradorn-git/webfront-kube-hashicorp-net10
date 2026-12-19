@@ -1,0 +1,11 @@
+{{- with secret "secret/data/webfront-net10" }}
+{
+  "AppSettings": {
+    "VaultSecretMessage": {{ .Data.data.VaultSecretMessage | toJSON }},
+    "VaultSecretSource": {{ .Data.data.SecretSource | toJSON }},
+    "VaultServiceIdentity": {{ .Data.data.ServiceIdentity | toJSON }},
+    "VaultRenderedBy": "HashiCorp Vault Agent 1.21.4",
+    "VaultKvVersion": "v2"
+  }
+}
+{{- end }}
