@@ -1,0 +1,42 @@
+@model DiagnosticTraceTableViewModel
+
+@if (Model.Steps.Count == 0)
+{
+    <p class="empty-state">No diagnostic trace steps recorded.</p>
+}
+else
+{
+    <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="@Model.RegionLabelId">
+        <table class="trace-table">
+            <caption>@Model.Caption</caption>
+            <thead>
+                <tr>
+                    <th scope="col">Step</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Duration</th>
+                    <th scope="col">Timestamp (UTC)</th>
+                    <th scope="col">Detail</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var step in Model.Steps)
+                {
+                    var pillClass = step.Status.ToUpperInvariant() switch
+                    {
+                        "PASS" => "status-pill status-pill--pass",
+                        "FAIL" => "status-pill status-pill--fail",
+                        "LOCALDEV" => "status-pill status-pill--local",
+                        _ => "status-pill status-pill--skipped"
+                    };
+                    <tr>
+                        <th scope="row">@step.StepName</th>
+                        <td data-label="Status"><span class="@pillClass">@step.Status</span></td>
+                        <td data-label="Duration">@step.DurationMs ms</td>
+                        <td data-label="Timestamp (UTC)">@step.TimestampUtc.ToString("yyyy-MM-dd HH:mm:ss.fff 'UTC'")</td>
+                        <td data-label="Detail" class="trace-detail">@step.Detail</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

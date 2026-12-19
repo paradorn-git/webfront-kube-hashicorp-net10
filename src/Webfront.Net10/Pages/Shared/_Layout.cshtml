@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@(ViewData["Title"] is string title && !string.IsNullOrWhiteSpace(title) ? $"{title} - Webfront .NET 10 Vault POC" : "Webfront .NET 10 Vault POC")</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+    <header class="site-header">
+        <div class="header-inner">
+            <div class="brand-group">
+                <a class="brand-title" asp-page="/Index">Webfront .NET 10 — HashiCorp Vault POC</a>
+                <p class="brand-subtitle">IIS Workload Identity via Vault TLS Certificate Auth (auth/cert) &amp; KV v2</p>
+            </div>
+            <nav class="header-nav" aria-label="Primary navigation">
+                <a class="nav-link" asp-page="/Index">Diagnostic Dashboard</a>
+                <a class="nav-link" href="/api/status">JSON Status (/api/status)</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="page-container">
+        @RenderBody()
+    </main>
+
+    <footer class="site-footer">
+        <span>Webfront (.NET 10 on IIS) &bull; HashiCorp Vault 1.21.4 &bull; Native HttpClient mTLS &amp; Vault Agent Hybrid</span>
+    </footer>
+
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>
