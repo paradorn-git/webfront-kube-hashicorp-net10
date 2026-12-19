@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
+using System.Text;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -47,116 +48,39 @@ public sealed class ClientCertificateLoader : IClientCertificateLoader
     {
         ArgumentNullException.ThrowIfNull(options);
 
-        switch (testMode)
+        return testMode switch
         {
-            case VaultDirectTestMode.NoCert:
-                return new CertificateLoadResult(
-                    success: true,
-                    certificate: null,
-                    step: new DiagnosticTraceStep(
-                        "Client Certificate Load",
-                        "Skipped",
-                        0,
-                        "NoCert test mode selected; no client certificate will be presented to Vault.",
-                        DateTimeOffset.UtcNow));
-
-            case VaultDirectTestMode.Unauthorized:
-                return LoadPkcs12FromFile(
-                    options.UnauthorizedPfxPath,
-                    options.UnauthorizedPfxPassword,
-                    "Unauthorized Client Certificate (.pfx)");
-
-            case VaultDirectTestMode.WindowsStore:
-                return LoadFromWindowsStore(
-                    options.CertThumbprint,
-                    options.CertStoreLocation,
-                    options.CertStoreName);
-
-            case VaultDirectTestMode.Authorized:
-            default:
-                return options.ResolveCertSource() == VaultCertSource.WindowsStore
-                    ? LoadFromWindowsStore(options.CertThumbprint, options.CertStoreLocation, options.CertStoreName)
-                    : LoadPkcs12FromFile(options.ClientPfxPath, options.ClientPfxPassword, "Authorized Client Certificate (.pfx)");
-        }
-    }
-
-    public CertificateLoadResult LoadPkcs12FromFile(string pfxPath, string? password, string label = "Client Certificate")
-    {
-        var sw = Stopwatch.StartNew();
-        var resolvedPath = ResolvePath(pfxPath);
-
-        if (string.IsNullOrWhiteSpace(resolvedPath))
-        {
-            sw.Stop();
-            const string detail = "Client PFX path is not configured.";
-            return Failure("Client Certificate Load", sw.ElapsedMilliseconds, detail);
-        }
-
-        if (!File.Exists(resolvedPath))
-        {
-            sw.Stop();
-            var detail = $"{label} file was not found at '{resolvedPath}'.";
-            return Failure("Client Certificate Load", sw.ElapsedMilliseconds, detail);
-        }
-
-        try
-        {
-            var certificate = X509CertificateLoader.LoadPkcs12FromFile(
-                resolvedPath,
-                password,
-                X509KeyStorageFlags.DefaultKeySet);
-
-            if (!certificate.HasPrivateKey)
-            {
-                certificate.Dispose();
-                sw.Stop();
-                var detail = $"{label} at '{resolvedPath}' does not contain a private key.";
-                return Failure("Client Certificate Load", sw.ElapsedMilliseconds, detail);
-            }
-
-            sw.Stop();
-            var info = $"{label} loaded from '{resolvedPath}' (Subject='{certificate.Subject}', Thumbprint={certificate.Thumbprint}, HasPrivateKey=True).";
-            _logger.LogDebug("Loaded client certificate from {Path} with subject {Subject}", resolvedPath, certificate.Subject);
-
-            return new CertificateLoadResult(
+            VaultDirectTestMode.NoCert => new CertificateLoadResult(
                 success: true,
-                certificate: certificate,
-                step: new DiagnosticTraceStep("Client Certificate Load", "Pass", sw.ElapsedMilliseconds, info, DateTimeOffset.UtcNow));
-        }
-        catch (CryptographicException ex)
-        {
-            sw.Stop();
-            var detail = $"Failed to load {label} at '{resolvedPath}': {ex.Message} (verify PFX format and password).";
-            _logger.LogWarning(ex, "Cryptographic error loading client PFX from {Path}", resolvedPath);
-            return Failure("Client Certificate Load", sw.ElapsedMilliseconds, detail);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
-        {
-            sw.Stop();
-            var detail = $"Unable to read {label} at '{resolvedPath}': {ex.Message}";
-            _logger.LogWarning(ex, "I/O error loading client PFX from {Path}", resolvedPath);
-            return Failure("Client Certificate Load", sw.ElapsedMilliseconds, detail);
-        }
+                certificate: null,
+                step: new DiagnosticTraceStep(
+                    "Client Certificate Load",
+                    "Skipped",
+                    0,
+                    "NoCert test mode selected; no client certificate will be presented to Vault.",
+                    DateTimeOffset.UtcNow)),
+
+            VaultDirectTestMode.Unauthorized => LoadFromWindowsStore(
+                options.UnauthorizedCertThumbprint,
+                options.UnauthorizedCertSubjectName,
+                options.CertStoreLocation,
+                options.CertStoreName),
+
+            _ => LoadFromWindowsStore(
+                options.CertThumbprint,
+                options.CertSubjectName,
+                options.CertStoreLocation,
+                options.CertStoreName)
+        };
     }
 
-    public CertificateLoadResult LoadFromWindowsStore(string thumbprint, string storeLocation, string storeName)
+    public CertificateLoadResult LoadFromWindowsStore(
+        string? thumbprint,
+        string? subjectName,
+        string storeLocation,
+        string storeName)
     {
         var sw = Stopwatch.StartNew();
-
-        var normalizedThumbprint = NormalizeThumbprint(thumbprint);
-        if (string.IsNullOrEmpty(normalizedThumbprint))
-        {
-            sw.Stop();
-            const string detail = "Windows Certificate Store thumbprint is empty.";
-            return Failure("Client Certificate Load", sw.ElapsedMilliseconds, detail);
-        }
-
-        if (!normalizedThumbprint.All(Uri.IsHexDigit))
-        {
-            sw.Stop();
-            const string detail = "Windows Certificate Store thumbprint contains non-hexadecimal characters.";
-            return Failure("Client Certificate Load", sw.ElapsedMilliseconds, detail);
-        }
 
         if (!TryParseStoreLocation(storeLocation, out var parsedLocation))
         {
@@ -166,54 +90,38 @@ public sealed class ClientCertificateLoader : IClientCertificateLoader
         }
 
         var effectiveStoreName = string.IsNullOrWhiteSpace(storeName) ? "My" : storeName.Trim();
+        var hasThumbprint = !string.IsNullOrWhiteSpace(thumbprint);
+        var hasSubjectName = !string.IsNullOrWhiteSpace(subjectName);
 
-        try
-        {
-            using var store = Enum.TryParse<StoreName>(effectiveStoreName, ignoreCase: true, out var enumStoreName)
-                ? new X509Store(enumStoreName, parsedLocation)
-                : new X509Store(effectiveStoreName, parsedLocation);
-
-            store.Open(OpenFlags.ReadOnly);
-            var matches = store.Certificates.Find(
-                X509FindType.FindByThumbprint,
-                normalizedThumbprint,
-                validOnly: false);
-
-            if (matches.Count == 0)
-            {
-                sw.Stop();
-                var detail = $"No certificate matching thumbprint '{normalizedThumbprint}' found in {parsedLocation}\\{effectiveStoreName}.";
-                return Failure("Client Certificate Load", sw.ElapsedMilliseconds, detail);
-            }
-
-            var selected = matches[0];
-            for (var i = 1; i < matches.Count; i++)
-            {
-                matches[i].Dispose();
-            }
-
-            if (!selected.HasPrivateKey)
-            {
-                selected.Dispose();
-                sw.Stop();
-                var detail = $"Certificate '{normalizedThumbprint}' in {parsedLocation}\\{effectiveStoreName} does not have an accessible private key.";
-                return Failure("Client Certificate Load", sw.ElapsedMilliseconds, detail);
-            }
-
-            sw.Stop();
-            var info = $"Loaded certificate from Windows Store {parsedLocation}\\{effectiveStoreName} (Subject='{selected.Subject}', Thumbprint={selected.Thumbprint}, HasPrivateKey=True).";
-            return new CertificateLoadResult(
-                success: true,
-                certificate: selected,
-                step: new DiagnosticTraceStep("Client Certificate Load", "Pass", sw.ElapsedMilliseconds, info, DateTimeOffset.UtcNow));
-        }
-        catch (Exception ex) when (ex is CryptographicException or UnauthorizedAccessException or PlatformNotSupportedException)
+        if (!hasThumbprint && !hasSubjectName)
         {
             sw.Stop();
-            var detail = $"Failed to open or read Windows Store {parsedLocation}\\{effectiveStoreName}: {ex.Message}";
-            _logger.LogWarning(ex, "Error accessing Windows Certificate Store {Location}\\{StoreName}", parsedLocation, effectiveStoreName);
+            const string detail = "Neither a Windows Certificate Store thumbprint nor a subject CN is configured.";
             return Failure("Client Certificate Load", sw.ElapsedMilliseconds, detail);
         }
+
+        if (hasThumbprint)
+        {
+            var normalizedThumbprint = NormalizeThumbprint(thumbprint);
+            if (string.IsNullOrEmpty(normalizedThumbprint))
+            {
+                sw.Stop();
+                const string detail = "Windows Certificate Store thumbprint is empty after normalization.";
+                return Failure("Client Certificate Load", sw.ElapsedMilliseconds, detail);
+            }
+
+            if (!normalizedThumbprint.All(Uri.IsHexDigit))
+            {
+                sw.Stop();
+                const string detail = "Windows Certificate Store thumbprint contains non-hexadecimal characters.";
+                return Failure("Client Certificate Load", sw.ElapsedMilliseconds, detail);
+            }
+
+            return LoadByThumbprint(parsedLocation, effectiveStoreName, normalizedThumbprint, sw);
+        }
+
+        var targetSubject = subjectName!.Trim();
+        return LoadBySubjectName(parsedLocation, effectiveStoreName, targetSubject, sw);
     }
 
     public CertificateLoadResult LoadRootCaCertificate(string caCertPath)
@@ -259,15 +167,65 @@ public sealed class ClientCertificateLoader : IClientCertificateLoader
         }
     }
 
-    private static string NormalizeThumbprint(string? thumbprint)
+    internal static X509Certificate2? SelectBestCertificateBySubject(
+        IEnumerable<X509Certificate2> candidates,
+        string subjectName,
+        DateTimeOffset nowUtc)
+    {
+        ArgumentNullException.ThrowIfNull(candidates);
+
+        var targetCn = ExtractCommonName(subjectName);
+        var candidateList = candidates.ToList();
+
+        X509Certificate2? selected = null;
+        if (!string.IsNullOrEmpty(targetCn))
+        {
+            foreach (var cert in candidateList)
+            {
+                if (!cert.HasPrivateKey)
+                {
+                    continue;
+                }
+
+                var certCn = cert.GetNameInfo(X509NameType.SimpleName, forIssuer: false);
+                if (!string.Equals(certCn, targetCn, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                var notBeforeUtc = new DateTimeOffset(cert.NotBefore.ToUniversalTime(), TimeSpan.Zero);
+                var notAfterUtc = new DateTimeOffset(cert.NotAfter.ToUniversalTime(), TimeSpan.Zero);
+                if (notBeforeUtc > nowUtc || nowUtc > notAfterUtc)
+                {
+                    continue;
+                }
+
+                if (selected is null || ComparePreferred(cert, selected) > 0)
+                {
+                    selected = cert;
+                }
+            }
+        }
+
+        foreach (var cert in candidateList)
+        {
+            if (!ReferenceEquals(cert, selected))
+            {
+                cert.Dispose();
+            }
+        }
+
+        return selected;
+    }
+
+    internal static string NormalizeThumbprint(string? thumbprint)
     {
         if (string.IsNullOrWhiteSpace(thumbprint))
         {
             return string.Empty;
         }
 
-        Span<char> buffer = stackalloc char[thumbprint.Length];
-        var index = 0;
+        var builder = new StringBuilder(thumbprint.Length);
         foreach (var ch in thumbprint)
         {
             if (char.IsWhiteSpace(ch) || ch is ':' or '-' or '\u200E' or '\u200F')
@@ -275,10 +233,135 @@ public sealed class ClientCertificateLoader : IClientCertificateLoader
                 continue;
             }
 
-            buffer[index++] = char.ToUpperInvariant(ch);
+            builder.Append(char.ToUpperInvariant(ch));
         }
 
-        return new string(buffer[..index]);
+        return builder.ToString();
+    }
+
+    private CertificateLoadResult LoadByThumbprint(
+        StoreLocation parsedLocation,
+        string effectiveStoreName,
+        string normalizedThumbprint,
+        Stopwatch sw)
+    {
+        try
+        {
+            using var store = OpenStore(parsedLocation, effectiveStoreName);
+            var matches = store.Certificates.Find(
+                X509FindType.FindByThumbprint,
+                normalizedThumbprint,
+                validOnly: false);
+
+            if (matches.Count == 0)
+            {
+                sw.Stop();
+                var detail = $"No certificate matching thumbprint '{normalizedThumbprint}' found in {parsedLocation}\\{effectiveStoreName}.";
+                return Failure("Client Certificate Load", sw.ElapsedMilliseconds, detail);
+            }
+
+            var selected = matches[0];
+            for (var i = 1; i < matches.Count; i++)
+            {
+                matches[i].Dispose();
+            }
+
+            if (!selected.HasPrivateKey)
+            {
+                selected.Dispose();
+                sw.Stop();
+                var detail = $"Certificate '{normalizedThumbprint}' in {parsedLocation}\\{effectiveStoreName} does not have an accessible private key.";
+                return Failure("Client Certificate Load", sw.ElapsedMilliseconds, detail);
+            }
+
+            sw.Stop();
+            var info = $"Loaded certificate from Windows Store {parsedLocation}\\{effectiveStoreName} by thumbprint (Subject='{selected.Subject}', Thumbprint={selected.Thumbprint}, HasPrivateKey=True).";
+            return new CertificateLoadResult(
+                success: true,
+                certificate: selected,
+                step: new DiagnosticTraceStep("Client Certificate Load", "Pass", sw.ElapsedMilliseconds, info, DateTimeOffset.UtcNow));
+        }
+        catch (Exception ex) when (ex is CryptographicException or UnauthorizedAccessException or PlatformNotSupportedException)
+        {
+            sw.Stop();
+            var detail = $"Failed to open or read Windows Store {parsedLocation}\\{effectiveStoreName}: {ex.Message}";
+            _logger.LogWarning(ex, "Error accessing Windows Certificate Store {Location}\\{StoreName}", parsedLocation, effectiveStoreName);
+            return Failure("Client Certificate Load", sw.ElapsedMilliseconds, detail);
+        }
+    }
+
+    private CertificateLoadResult LoadBySubjectName(
+        StoreLocation parsedLocation,
+        string effectiveStoreName,
+        string targetSubject,
+        Stopwatch sw)
+    {
+        try
+        {
+            using var store = OpenStore(parsedLocation, effectiveStoreName);
+            var searchCn = ExtractCommonName(targetSubject);
+            var matches = store.Certificates.Find(
+                X509FindType.FindBySubjectName,
+                searchCn,
+                validOnly: false);
+
+            var selected = SelectBestCertificateBySubject(matches, searchCn, DateTimeOffset.UtcNow);
+            if (selected is null)
+            {
+                sw.Stop();
+                var detail = $"No valid certificate with exact CN '{searchCn}' and accessible private key found in {parsedLocation}\\{effectiveStoreName}.";
+                return Failure("Client Certificate Load", sw.ElapsedMilliseconds, detail);
+            }
+
+            sw.Stop();
+            var info = $"Loaded certificate from Windows Store {parsedLocation}\\{effectiveStoreName} by Subject CN (Subject='{selected.Subject}', Thumbprint={selected.Thumbprint}, NotAfterUtc={selected.NotAfter.ToUniversalTime():yyyy-MM-dd HH:mm:ss 'UTC'}, HasPrivateKey=True).";
+            return new CertificateLoadResult(
+                success: true,
+                certificate: selected,
+                step: new DiagnosticTraceStep("Client Certificate Load", "Pass", sw.ElapsedMilliseconds, info, DateTimeOffset.UtcNow));
+        }
+        catch (Exception ex) when (ex is CryptographicException or UnauthorizedAccessException or PlatformNotSupportedException)
+        {
+            sw.Stop();
+            var detail = $"Failed to open or read Windows Store {parsedLocation}\\{effectiveStoreName}: {ex.Message}";
+            _logger.LogWarning(ex, "Error accessing Windows Certificate Store {Location}\\{StoreName}", parsedLocation, effectiveStoreName);
+            return Failure("Client Certificate Load", sw.ElapsedMilliseconds, detail);
+        }
+    }
+
+    private static X509Store OpenStore(StoreLocation location, string storeName)
+    {
+        var store = Enum.TryParse<StoreName>(storeName, ignoreCase: true, out var enumStoreName) &&
+                    Enum.IsDefined(enumStoreName)
+            ? new X509Store(enumStoreName, location)
+            : new X509Store(storeName, location);
+
+        store.Open(OpenFlags.ReadOnly);
+        return store;
+    }
+
+    private static int ComparePreferred(X509Certificate2 candidate, X509Certificate2 currentBest)
+    {
+        var notAfterComparison = candidate.NotAfter.ToUniversalTime().CompareTo(currentBest.NotAfter.ToUniversalTime());
+        if (notAfterComparison != 0)
+        {
+            return notAfterComparison;
+        }
+
+        return candidate.NotBefore.ToUniversalTime().CompareTo(currentBest.NotBefore.ToUniversalTime());
+    }
+
+    private static string ExtractCommonName(string? subjectName)
+    {
+        if (string.IsNullOrWhiteSpace(subjectName))
+        {
+            return string.Empty;
+        }
+
+        var trimmed = subjectName.Trim();
+        return trimmed.StartsWith("CN=", StringComparison.OrdinalIgnoreCase)
+            ? trimmed[3..].Trim()
+            : trimmed;
     }
 
     private static bool TryParseStoreLocation(string? storeLocation, out StoreLocation parsedLocation)
@@ -289,7 +372,14 @@ public sealed class ClientCertificateLoader : IClientCertificateLoader
             return true;
         }
 
-        return Enum.TryParse(storeLocation.Trim(), ignoreCase: true, out parsedLocation);
+        if (Enum.TryParse(storeLocation.Trim(), ignoreCase: true, out parsedLocation) &&
+            Enum.IsDefined(parsedLocation))
+        {
+            return true;
+        }
+
+        parsedLocation = default;
+        return false;
     }
 
     private static CertificateLoadResult Failure(string stepName, long durationMs, string detail)

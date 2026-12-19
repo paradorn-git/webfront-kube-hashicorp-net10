@@ -40,9 +40,11 @@ public interface IClientCertificateLoader
         VaultOptions options,
         VaultDirectTestMode testMode = VaultDirectTestMode.Authorized);
 
-    CertificateLoadResult LoadPkcs12FromFile(string pfxPath, string? password, string label = "Client Certificate");
-
-    CertificateLoadResult LoadFromWindowsStore(string thumbprint, string storeLocation, string storeName);
+    CertificateLoadResult LoadFromWindowsStore(
+        string? thumbprint,
+        string? subjectName,
+        string storeLocation,
+        string storeName);
 
     CertificateLoadResult LoadRootCaCertificate(string caCertPath);
 }

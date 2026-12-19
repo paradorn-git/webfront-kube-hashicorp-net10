@@ -6,37 +6,20 @@ namespace Webfront.Net10.Options;
 public enum VaultMode
 {
     Local,
-    VaultAgent,
-    DirectMtls,
-    KubernetesAuth
-}
-
-[JsonConverter(typeof(JsonStringEnumConverter))]
-public enum VaultCertSource
-{
-    File,
-    WindowsStore
+    DirectMtls
 }
 
 public static class VaultModes
 {
     public const string Local = nameof(VaultMode.Local);
-    public const string VaultAgent = nameof(VaultMode.VaultAgent);
     public const string DirectMtls = nameof(VaultMode.DirectMtls);
-    public const string KubernetesAuth = nameof(VaultMode.KubernetesAuth);
-}
-
-public static class CertSources
-{
-    public const string File = nameof(VaultCertSource.File);
-    public const string WindowsStore = nameof(VaultCertSource.WindowsStore);
 }
 
 public sealed class VaultOptions
 {
     public const string SectionName = "Vault";
 
-    public string Mode { get; set; } = VaultModes.VaultAgent;
+    public string Mode { get; set; } = VaultModes.DirectMtls;
 
     public string Address { get; set; } = "https://localhost:8200";
 
@@ -48,33 +31,19 @@ public sealed class VaultOptions
 
     public string AuthCertRole { get; set; } = "webfront-net10";
 
-    public string AuthKubernetesMount { get; set; } = "auth/kubernetes";
-
-    public string AuthKubernetesRole { get; set; } = "webfront-net10-k8s";
-
-    public string KubernetesTokenPath { get; set; } = "/var/run/secrets/kubernetes.io/serviceaccount/token";
-
-    public string UnauthorizedKubernetesTokenPath { get; set; } = string.Empty;
-
-    public string AgentRenderedFilePath { get; set; } = "../../vault/agent/appsettings.vault.json";
-
     public string CaCertPath { get; set; } = "../../certs/root-ca.crt";
-
-    public string CertSource { get; set; } = CertSources.File;
-
-    public string ClientPfxPath { get; set; } = "../../certs/webfront-net10.pfx";
-
-    public string ClientPfxPassword { get; set; } = "changeit";
-
-    public string UnauthorizedPfxPath { get; set; } = "../../certs/unauthorized-service.pfx";
-
-    public string UnauthorizedPfxPassword { get; set; } = "changeit";
-
-    public string CertThumbprint { get; set; } = string.Empty;
 
     public string CertStoreLocation { get; set; } = "LocalMachine";
 
     public string CertStoreName { get; set; } = "My";
+
+    public string CertSubjectName { get; set; } = "webfront-net10.iis.local";
+
+    public string CertThumbprint { get; set; } = string.Empty;
+
+    public string UnauthorizedCertSubjectName { get; set; } = "unauthorized-service.iis.local";
+
+    public string UnauthorizedCertThumbprint { get; set; } = string.Empty;
 
     public int TimeoutSeconds { get; set; } = 10;
 
@@ -82,27 +51,22 @@ public sealed class VaultOptions
     {
         if (string.IsNullOrWhiteSpace(Mode))
         {
-            parsedMode = VaultMode.VaultAgent;
+            parsedMode = VaultMode.DirectMtls;
             return true;
         }
 
-        return Enum.TryParse(Mode.Trim(), ignoreCase: true, out parsedMode);
+        if (Enum.TryParse(Mode.Trim(), ignoreCase: true, out parsedMode) &&
+            Enum.IsDefined(parsedMode))
+        {
+            return true;
+        }
+
+        parsedMode = default;
+        return false;
     }
 
     public VaultMode ResolveMode()
     {
-        return TryParseMode(out var parsedMode) ? parsedMode : VaultMode.VaultAgent;
-    }
-
-    public VaultCertSource ResolveCertSource()
-    {
-        if (string.IsNullOrWhiteSpace(CertSource))
-        {
-            return VaultCertSource.File;
-        }
-
-        return Enum.TryParse<VaultCertSource>(CertSource.Trim(), ignoreCase: true, out var parsed)
-            ? parsed
-            : VaultCertSource.File;
+        return TryParseMode(out var parsedMode) ? parsedMode : VaultMode.DirectMtls;
     }
 }

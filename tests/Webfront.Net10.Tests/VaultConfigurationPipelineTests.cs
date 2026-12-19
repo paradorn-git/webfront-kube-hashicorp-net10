@@ -1,10 +1,8 @@
 using System.Net;
-using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
@@ -54,150 +52,14 @@ public sealed class VaultConfigurationPipelineTests : IDisposable
 
         var state = diagnosticStore.GetState();
         Assert.Equal(VaultMode.Local, state.Mode);
+        Assert.Equal("None", state.CertSource);
         Assert.Equal(VaultAuthStatus.LocalDev, state.AuthStatus);
         Assert.False(state.DirectVaultApiCalled);
         Assert.Equal("[Local Dev] Loaded from appsettings.Development.json", config["AppSettings:VaultSecretMessage"]);
     }
 
     [Fact]
-    public void VaultAgentMode_ValidRenderedFile_LoadsSecretWithoutCallingVaultApi()
-    {
-        WriteBaselineAppSettings();
-        var agentFile = Path.Combine(_tempDir, "appsettings.vault.json");
-        File.WriteAllText(agentFile, """
-            {
-              "AppSettings": {
-                "VaultSecretMessage": "Secret rendered by Vault Agent!",
-                "VaultSecretSource": "HashiCorp Vault 1.21.4 KV v2",
-                "VaultServiceIdentity": "webfront-net10.iis.local",
-                "VaultRenderedBy": "HashiCorp Vault Agent 1.21.4"
-              }
-            }
-            """);
-
-        var diagnosticStore = new StartupVaultDiagnosticStore();
-        var builder = new ConfigurationBuilder()
-            .SetBasePath(_tempDir)
-            .AddJsonFile("appsettings.json", optional: false)
-            .AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["Vault:Mode"] = VaultModes.VaultAgent,
-                ["Vault:AgentRenderedFilePath"] = "appsettings.vault.json"
-            });
-
-        builder.ConfigureWebfrontVault(_tempDir, "Production", diagnosticStore);
-        using var config = (ConfigurationRoot)builder.Build();
-
-        var state = diagnosticStore.GetState();
-        Assert.Equal(VaultMode.VaultAgent, state.Mode);
-        Assert.Equal(VaultAuthStatus.Pass, state.AuthStatus);
-        Assert.False(state.DirectVaultApiCalled);
-        Assert.Equal("Secret rendered by Vault Agent!", config["AppSettings:VaultSecretMessage"]);
-        Assert.NotNull(state.AgentFileInfo);
-        Assert.True(state.AgentFileInfo.Exists);
-        Assert.True(state.AgentFileInfo.IsValidJson);
-        Assert.True(state.AgentFileInfo.HasSecretMessage);
-    }
-
-    [Fact]
-    public void VaultAgentMode_MissingRenderedFile_FallsBackToEmptyBaselineAndFailStatus()
-    {
-        WriteBaselineAppSettings();
-        var diagnosticStore = new StartupVaultDiagnosticStore();
-
-        var builder = new ConfigurationBuilder()
-            .SetBasePath(_tempDir)
-            .AddJsonFile("appsettings.json", optional: false)
-            .AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["Vault:Mode"] = VaultModes.VaultAgent,
-                ["Vault:AgentRenderedFilePath"] = "missing.appsettings.vault.json"
-            });
-
-        builder.ConfigureWebfrontVault(_tempDir, "Production", diagnosticStore);
-        using var config = (ConfigurationRoot)builder.Build();
-
-        var statusService = CreateStatusService(config, diagnosticStore, new VaultOptions
-        {
-            Mode = VaultModes.VaultAgent,
-            AgentRenderedFilePath = "missing.appsettings.vault.json"
-        });
-
-        var snapshot = statusService.GetSnapshot();
-        Assert.Equal(VaultAuthStatus.Fail, snapshot.AuthStatus);
-        Assert.False(snapshot.DirectVaultApiCalled);
-        Assert.Equal(string.Empty, snapshot.BaselineSecretMessage);
-        Assert.Equal(string.Empty, snapshot.EffectiveSecretMessage);
-        Assert.NotNull(snapshot.AgentFileInfo);
-        Assert.False(snapshot.AgentFileInfo.Exists);
-    }
-
-    [Fact]
-    public async Task VaultAgentMode_HotReloadFileUpdate_ReflectsUpdatedSecretAndPassStatusImmediately()
-    {
-        WriteBaselineAppSettings();
-        var agentFile = Path.Combine(_tempDir, "appsettings.vault.json");
-        File.WriteAllText(agentFile, """
-            {
-              "AppSettings": {
-                "VaultSecretMessage": "Initial Vault Agent Secret",
-                "VaultSecretSource": "Vault Agent v1"
-              }
-            }
-            """);
-
-        var diagnosticStore = new StartupVaultDiagnosticStore();
-        var builder = new ConfigurationBuilder()
-            .SetBasePath(_tempDir)
-            .AddJsonFile("appsettings.json", optional: false)
-            .AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["Vault:Mode"] = VaultModes.VaultAgent,
-                ["Vault:AgentRenderedFilePath"] = "appsettings.vault.json"
-            });
-
-        builder.ConfigureWebfrontVault(_tempDir, "Production", diagnosticStore);
-        using var config = (ConfigurationRoot)builder.Build();
-
-        Assert.Equal("Initial Vault Agent Secret", config["AppSettings:VaultSecretMessage"]);
-
-        var reloadTcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var registration = config.GetReloadToken().RegisterChangeCallback(_ => reloadTcs.TrySetResult(), null);
-
-        File.WriteAllText(agentFile, """
-            {
-              "AppSettings": {
-                "VaultSecretMessage": "Rotated Vault Agent Secret v2",
-                "VaultSecretSource": "Vault Agent v2"
-              }
-            }
-            """);
-
-        var completedTask = await Task.WhenAny(reloadTcs.Task, Task.Delay(TimeSpan.FromSeconds(5)));
-        Assert.Same(reloadTcs.Task, completedTask);
-        Assert.Equal("Rotated Vault Agent Secret v2", config["AppSettings:VaultSecretMessage"]);
-
-        var statusService = CreateStatusService(config, diagnosticStore, new VaultOptions
-        {
-            Mode = VaultModes.VaultAgent,
-            AgentRenderedFilePath = "appsettings.vault.json"
-        });
-
-        var snapshot = statusService.GetSnapshot();
-        Assert.Equal(VaultAuthStatus.Pass, snapshot.AuthStatus);
-        Assert.Equal("Rotated Vault Agent Secret v2", snapshot.EffectiveSecretMessage);
-
-        // Delete rendered file -> live inspector reports Fail immediately without any Vault API call
-        File.Delete(agentFile);
-        var afterDeleteSnapshot = statusService.GetSnapshot();
-        Assert.Equal(VaultAuthStatus.Fail, afterDeleteSnapshot.AuthStatus);
-        Assert.False(afterDeleteSnapshot.DirectVaultApiCalled);
-        Assert.NotNull(afterDeleteSnapshot.AgentFileInfo);
-        Assert.False(afterDeleteSnapshot.AgentFileInfo.Exists);
-    }
-
-    [Fact]
-    public void DirectMtlsMode_WhenVaultUnreachable_FallsBackToEmptyBaselineWithoutCrashing()
+    public void DirectMtlsMode_WhenCertificateNotInStore_FallsBackToEmptyBaselineWithoutCrashing()
     {
         WriteBaselineAppSettings();
         var diagnosticStore = new StartupVaultDiagnosticStore();
@@ -209,7 +71,9 @@ public sealed class VaultConfigurationPipelineTests : IDisposable
             {
                 ["Vault:Mode"] = VaultModes.DirectMtls,
                 ["Vault:Address"] = "https://127.0.0.1:59999",
-                ["Vault:ClientPfxPath"] = "nonexistent.pfx",
+                ["Vault:CertStoreLocation"] = "CurrentUser",
+                ["Vault:CertStoreName"] = "My",
+                ["Vault:CertThumbprint"] = "00112233445566778899AABBCCDDEEFF00112233",
                 ["Vault:CaCertPath"] = "nonexistent-ca.crt"
             });
 
@@ -218,6 +82,7 @@ public sealed class VaultConfigurationPipelineTests : IDisposable
 
         var state = diagnosticStore.GetState();
         Assert.Equal(VaultMode.DirectMtls, state.Mode);
+        Assert.Equal("WindowsStore", state.CertSource);
         Assert.Equal(VaultAuthStatus.Fail, state.AuthStatus);
         Assert.Equal(string.Empty, config["AppSettings:VaultSecretMessage"]);
     }
@@ -230,7 +95,7 @@ public sealed class VaultConfigurationPipelineTests : IDisposable
         var mockClient = new StubDirectMtlsClient(new VaultDiagnosticResult(
             Status: VaultAuthStatus.Pass,
             Mode: VaultModes.DirectMtls,
-            CertSource: CertSources.File,
+            CertSource: "WindowsStore",
             SecretMessage: "Direct mTLS Startup Secret",
             SecretSource: "HashiCorp Vault 1.21.4 KV v2",
             DirectVaultApiCalled: true,
@@ -253,9 +118,53 @@ public sealed class VaultConfigurationPipelineTests : IDisposable
 
         var state = diagnosticStore.GetState();
         Assert.Equal(VaultAuthStatus.Pass, state.AuthStatus);
+        Assert.Equal("WindowsStore", state.CertSource);
         Assert.True(state.DirectVaultApiCalled);
         Assert.Equal("Direct mTLS Startup Secret", config["AppSettings:VaultSecretMessage"]);
         Assert.Equal("HashiCorp Vault 1.21.4 KV v2", config["AppSettings:VaultSecretSource"]);
+
+        var statusService = CreateStatusService(config, diagnosticStore, new VaultOptions { Mode = VaultModes.DirectMtls });
+        var snapshot = statusService.GetSnapshot();
+        Assert.Equal(VaultAuthStatus.Pass, snapshot.AuthStatus);
+        Assert.Equal("WindowsStore", snapshot.CertSource);
+    }
+
+    [Theory]
+    [InlineData("UnsupportedMode")]
+    [InlineData("Invalid")]
+    [InlineData("99")]
+    public void UnrecognizedOrNumericMode_FailsSafelyEvenIfPreviousStatePassed(string invalidMode)
+    {
+        WriteBaselineAppSettings();
+        var diagnosticStore = new StartupVaultDiagnosticStore();
+
+        var options = new VaultOptions { Mode = invalidMode };
+        Assert.False(options.TryParseMode(out _));
+
+        var builder = new ConfigurationBuilder()
+            .SetBasePath(_tempDir)
+            .AddJsonFile("appsettings.json", optional: false)
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Vault:Mode"] = invalidMode
+            });
+
+        builder.ConfigureWebfrontVault(_tempDir, "Production", diagnosticStore);
+        using var config = (ConfigurationRoot)builder.Build();
+
+        var state = diagnosticStore.GetState();
+        Assert.Equal(VaultAuthStatus.Fail, state.AuthStatus);
+        Assert.False(state.DirectVaultApiCalled);
+        Assert.Contains("Expected Local or DirectMtls.", state.ErrorSummary, StringComparison.Ordinal);
+        Assert.Equal(string.Empty, config["AppSettings:VaultSecretMessage"]);
+
+        // Ensure VaultStatusService independently rejects invalid/numeric modes even if startupStore passed.
+        diagnosticStore.Update(state with { AuthStatus = VaultAuthStatus.Pass });
+        var statusService = CreateStatusService(config, diagnosticStore, options);
+        var snapshot = statusService.GetSnapshot();
+        Assert.Equal(VaultAuthStatus.Fail, snapshot.AuthStatus);
+        Assert.Equal(invalidMode, snapshot.Mode);
+        Assert.Equal("Unknown", snapshot.CertSource);
     }
 
     [Fact]
@@ -276,6 +185,7 @@ public sealed class VaultConfigurationPipelineTests : IDisposable
         using var doc = JsonDocument.Parse(json);
         Assert.Equal("Development", doc.RootElement.GetProperty("environmentName").GetString());
         Assert.Equal("Local", doc.RootElement.GetProperty("mode").GetString());
+        Assert.Equal("None", doc.RootElement.GetProperty("certSource").GetString());
         Assert.Equal("LocalDev", doc.RootElement.GetProperty("authStatus").GetString());
         Assert.Equal(string.Empty, doc.RootElement.GetProperty("baselineSecretMessage").GetString());
         Assert.Contains("Local Dev", doc.RootElement.GetProperty("effectiveSecretMessage").GetString(), StringComparison.Ordinal);
@@ -291,7 +201,7 @@ public sealed class VaultConfigurationPipelineTests : IDisposable
                 "VaultSecretSource": ""
               },
               "Vault": {
-                "Mode": "VaultAgent",
+                "Mode": "DirectMtls",
                 "Address": "https://localhost:8200"
               }
             }
@@ -307,7 +217,6 @@ public sealed class VaultConfigurationPipelineTests : IDisposable
             configuration,
             new StaticOptionsMonitor<VaultOptions>(options),
             new StubHostEnvironment(_tempDir, "Production"),
-            new VaultAgentFileInspector(_tempDir),
             diagnosticStore);
     }
 

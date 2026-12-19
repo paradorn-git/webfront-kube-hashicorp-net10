@@ -11,8 +11,6 @@ builder.Services.Configure<AppSettingsOptions>(builder.Configuration.GetSection(
 
 builder.Services.AddSingleton<IClientCertificateLoader, ClientCertificateLoader>();
 builder.Services.AddSingleton<IVaultDirectMtlsClient, VaultDirectMtlsClient>();
-builder.Services.AddSingleton<IVaultKubernetesAuthClient, VaultKubernetesAuthClient>();
-builder.Services.AddSingleton<IVaultAgentFileInspector, VaultAgentFileInspector>();
 builder.Services.AddScoped<IVaultStatusService, VaultStatusService>();
 
 builder.Services.AddRazorPages();

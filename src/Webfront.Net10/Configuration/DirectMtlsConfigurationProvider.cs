@@ -38,7 +38,7 @@ public sealed class DirectMtlsConfigurationProvider : ConfigurationProvider
             result = new VaultDiagnosticResult(
                 Status: VaultAuthStatus.Fail,
                 Mode: VaultModes.DirectMtls,
-                CertSource: _source.Options.CertSource,
+                CertSource: VaultDirectMtlsClient.WindowsStoreCertSource,
                 SecretMessage: string.Empty,
                 SecretSource: string.Empty,
                 DirectVaultApiCalled: false,
@@ -53,7 +53,6 @@ public sealed class DirectMtlsConfigurationProvider : ConfigurationProvider
             DirectVaultApiCalled: result.DirectVaultApiCalled,
             TraceSteps: result.Steps,
             ErrorSummary: result.ErrorSummary,
-            AgentFileInfo: null,
             CapturedAtUtc: DateTimeOffset.UtcNow));
 
         var data = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);

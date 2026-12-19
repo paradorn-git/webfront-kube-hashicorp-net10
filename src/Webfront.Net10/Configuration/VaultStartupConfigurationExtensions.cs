@@ -11,8 +11,7 @@ public static class VaultStartupConfigurationExtensions
 {
     public static WebApplicationBuilder AddWebfrontVaultConfiguration(
         this WebApplicationBuilder builder,
-        IVaultDirectMtlsClient? directMtlsClient = null,
-        IVaultKubernetesAuthClient? kubernetesAuthClient = null)
+        IVaultDirectMtlsClient? directMtlsClient = null)
     {
         ArgumentNullException.ThrowIfNull(builder);
 
@@ -23,8 +22,7 @@ public static class VaultStartupConfigurationExtensions
             builder.Environment.ContentRootPath,
             builder.Environment.EnvironmentName,
             diagnosticStore,
-            directMtlsClient,
-            kubernetesAuthClient);
+            directMtlsClient);
 
         return builder;
     }
@@ -34,8 +32,7 @@ public static class VaultStartupConfigurationExtensions
         string contentRootPath,
         string environmentName,
         StartupVaultDiagnosticStore diagnosticStore,
-        IVaultDirectMtlsClient? directMtlsClient = null,
-        IVaultKubernetesAuthClient? kubernetesAuthClient = null)
+        IVaultDirectMtlsClient? directMtlsClient = null)
     {
         ArgumentNullException.ThrowIfNull(configurationBuilder);
         ArgumentNullException.ThrowIfNull(diagnosticStore);
@@ -46,10 +43,10 @@ public static class VaultStartupConfigurationExtensions
 
         if (!vaultOptions.TryParseMode(out var mode))
         {
-            var error = $"Unrecognized Vault:Mode '{vaultOptions.Mode}'. Expected Local, VaultAgent, DirectMtls, or KubernetesAuth.";
+            var error = $"Unrecognized Vault:Mode '{vaultOptions.Mode}'. Expected Local or DirectMtls.";
             diagnosticStore.Update(new StartupVaultDiagnosticState(
-                Mode: VaultMode.VaultAgent,
-                CertSource: vaultOptions.CertSource,
+                Mode: VaultMode.DirectMtls,
+                CertSource: VaultDirectMtlsClient.WindowsStoreCertSource,
                 AuthStatus: VaultAuthStatus.Fail,
                 DirectVaultApiCalled: false,
                 TraceSteps:
@@ -58,7 +55,6 @@ public static class VaultStartupConfigurationExtensions
                     new DiagnosticTraceStep("Result / Fallback", "Fail", 0, "Falling back to empty baseline secret (\"\").", DateTimeOffset.UtcNow)
                 ],
                 ErrorSummary: error,
-                AgentFileInfo: null,
                 CapturedAtUtc: DateTimeOffset.UtcNow));
 
             return configurationBuilder;
@@ -67,11 +63,7 @@ public static class VaultStartupConfigurationExtensions
         switch (mode)
         {
             case VaultMode.Local:
-                ConfigureLocalMode(existingConfig, vaultOptions, environmentName, diagnosticStore);
-                break;
-
-            case VaultMode.VaultAgent:
-                ConfigureVaultAgentMode(configurationBuilder, vaultOptions, contentRootPath, diagnosticStore);
+                ConfigureLocalMode(existingConfig, environmentName, diagnosticStore);
                 break;
 
             case VaultMode.DirectMtls:
@@ -81,14 +73,6 @@ public static class VaultStartupConfigurationExtensions
                     diagnosticStore,
                     directMtlsClient));
                 break;
-
-            case VaultMode.KubernetesAuth:
-                configurationBuilder.Add(new KubernetesAuthConfigurationSource(
-                    vaultOptions,
-                    contentRootPath,
-                    diagnosticStore,
-                    kubernetesAuthClient));
-                break;
         }
 
         return configurationBuilder;
@@ -96,7 +80,6 @@ public static class VaultStartupConfigurationExtensions
 
     private static void ConfigureLocalMode(
         IConfiguration existingConfig,
-        VaultOptions vaultOptions,
         string environmentName,
         StartupVaultDiagnosticStore diagnosticStore)
     {
@@ -130,73 +113,11 @@ public static class VaultStartupConfigurationExtensions
 
         diagnosticStore.Update(new StartupVaultDiagnosticState(
             Mode: VaultMode.Local,
-            CertSource: vaultOptions.CertSource,
+            CertSource: "None",
             AuthStatus: VaultAuthStatus.LocalDev,
             DirectVaultApiCalled: false,
             TraceSteps: steps,
             ErrorSummary: null,
-            AgentFileInfo: null,
-            CapturedAtUtc: DateTimeOffset.UtcNow));
-    }
-
-    private static void ConfigureVaultAgentMode(
-        IConfigurationBuilder configurationBuilder,
-        VaultOptions vaultOptions,
-        string contentRootPath,
-        StartupVaultDiagnosticStore diagnosticStore)
-    {
-        var inspector = new VaultAgentFileInspector(contentRootPath);
-        var fileInfo = inspector.Inspect(vaultOptions.AgentRenderedFilePath);
-
-        if (!string.IsNullOrWhiteSpace(fileInfo.ResolvedPath))
-        {
-            var directory = Path.GetDirectoryName(fileInfo.ResolvedPath);
-            if (!string.IsNullOrWhiteSpace(directory) && Directory.Exists(directory))
-            {
-                configurationBuilder.AddJsonFile(source =>
-                {
-                    source.Path = fileInfo.ResolvedPath;
-                    source.Optional = true;
-                    source.ReloadOnChange = true;
-                    source.ResolveFileProvider();
-                    source.OnLoadException = ctx => ctx.Ignore = true;
-                });
-            }
-        }
-
-        var authStatus = fileInfo.HasSecretMessage ? VaultAuthStatus.Pass : VaultAuthStatus.Fail;
-        var steps = new List<DiagnosticTraceStep>
-        {
-            new(
-                "Mode Resolution",
-                "Pass",
-                0,
-                "Operating mode is VaultAgent. Application reads rendered JSON file and makes zero Vault API calls.",
-                DateTimeOffset.UtcNow),
-            new(
-                "Vault Agent File Inspection",
-                fileInfo.HasSecretMessage ? "Pass" : "Fail",
-                0,
-                fileInfo.Detail,
-                DateTimeOffset.UtcNow),
-            new(
-                "Result / Fallback",
-                authStatus == VaultAuthStatus.Pass ? "Pass" : "Fail",
-                0,
-                authStatus == VaultAuthStatus.Pass
-                    ? "Vault Agent rendered secret loaded into IConfiguration (reloadOnChange=true)."
-                    : "Vault Agent rendered secret unavailable; retaining empty baseline secret (\"\") from appsettings.json.",
-                DateTimeOffset.UtcNow)
-        };
-
-        diagnosticStore.Update(new StartupVaultDiagnosticState(
-            Mode: VaultMode.VaultAgent,
-            CertSource: vaultOptions.CertSource,
-            AuthStatus: authStatus,
-            DirectVaultApiCalled: false,
-            TraceSteps: steps,
-            ErrorSummary: authStatus == VaultAuthStatus.Pass ? null : fileInfo.Detail,
-            AgentFileInfo: fileInfo,
             CapturedAtUtc: DateTimeOffset.UtcNow));
     }
 }

@@ -13,68 +13,66 @@ public sealed class VaultStatusService : IVaultStatusService
     private readonly IConfiguration _configuration;
     private readonly IOptionsMonitor<VaultOptions> _vaultOptionsMonitor;
     private readonly IHostEnvironment _hostEnvironment;
-    private readonly IVaultAgentFileInspector _agentFileInspector;
     private readonly StartupVaultDiagnosticStore _diagnosticStore;
 
     public VaultStatusService(
         IConfiguration configuration,
         IOptionsMonitor<VaultOptions> vaultOptionsMonitor,
         IHostEnvironment hostEnvironment,
-        IVaultAgentFileInspector agentFileInspector,
         StartupVaultDiagnosticStore diagnosticStore)
     {
         _configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));
         _vaultOptionsMonitor = vaultOptionsMonitor ?? throw new ArgumentNullException(nameof(vaultOptionsMonitor));
         _hostEnvironment = hostEnvironment ?? throw new ArgumentNullException(nameof(hostEnvironment));
-        _agentFileInspector = agentFileInspector ?? throw new ArgumentNullException(nameof(agentFileInspector));
         _diagnosticStore = diagnosticStore ?? throw new ArgumentNullException(nameof(diagnosticStore));
     }
 
     public VaultDashboardSnapshot GetSnapshot()
     {
         var vaultOptions = _vaultOptionsMonitor.CurrentValue;
-        var mode = vaultOptions.ResolveMode();
         var startupState = _diagnosticStore.GetState();
 
         var baselineSecretMessage = ReadBaselineSecretMessageFromAppSettings();
         var effectiveSecretMessage = _configuration[$"{AppSettingsOptions.SectionName}:{nameof(AppSettingsOptions.VaultSecretMessage)}"] ?? string.Empty;
         var effectiveSecretSource = _configuration[$"{AppSettingsOptions.SectionName}:{nameof(AppSettingsOptions.VaultSecretSource)}"] ?? string.Empty;
 
-        VaultAgentFileInfo? liveAgentFileInfo = null;
         VaultAuthStatus authStatus;
+        string modeDisplay;
+        string effectiveCertSource;
 
-        switch (mode)
+        if (!vaultOptions.TryParseMode(out var mode))
         {
-            case VaultMode.Local:
-                authStatus = VaultAuthStatus.LocalDev;
-                break;
-
-            case VaultMode.VaultAgent:
-                liveAgentFileInfo = _agentFileInspector.Inspect(vaultOptions.AgentRenderedFilePath);
-                authStatus = liveAgentFileInfo.HasSecretMessage && !string.IsNullOrWhiteSpace(effectiveSecretMessage)
-                    ? VaultAuthStatus.Pass
-                    : VaultAuthStatus.Fail;
-                break;
-
-            case VaultMode.DirectMtls:
-            case VaultMode.KubernetesAuth:
-                authStatus = startupState.AuthStatus == VaultAuthStatus.Pass && !string.IsNullOrWhiteSpace(effectiveSecretMessage)
-                    ? VaultAuthStatus.Pass
-                    : VaultAuthStatus.Fail;
-                break;
-
-            default:
-                authStatus = VaultAuthStatus.Fail;
-                break;
+            authStatus = VaultAuthStatus.Fail;
+            modeDisplay = string.IsNullOrWhiteSpace(vaultOptions.Mode) ? "Invalid" : vaultOptions.Mode.Trim();
+            effectiveCertSource = "Unknown";
         }
+        else
+        {
+            modeDisplay = mode.ToString();
+            switch (mode)
+            {
+                case VaultMode.Local:
+                    authStatus = VaultAuthStatus.LocalDev;
+                    effectiveCertSource = "None";
+                    break;
 
-        var effectiveCertSource = mode == VaultMode.KubernetesAuth
-            ? "KubernetesServiceAccount"
-            : vaultOptions.ResolveCertSource().ToString();
+                case VaultMode.DirectMtls:
+                    authStatus = startupState.AuthStatus == VaultAuthStatus.Pass && !string.IsNullOrWhiteSpace(effectiveSecretMessage)
+                        ? VaultAuthStatus.Pass
+                        : VaultAuthStatus.Fail;
+                    effectiveCertSource = VaultDirectMtlsClient.WindowsStoreCertSource;
+                    break;
+
+                default:
+                    authStatus = VaultAuthStatus.Fail;
+                    effectiveCertSource = "Unknown";
+                    break;
+            }
+        }
 
         return new VaultDashboardSnapshot(
             EnvironmentName: _hostEnvironment.EnvironmentName,
-            Mode: mode.ToString(),
+            Mode: modeDisplay,
             CertSource: effectiveCertSource,
             VaultAddress: vaultOptions.Address,
             BaselineSecretMessage: baselineSecretMessage,
@@ -82,8 +80,7 @@ public sealed class VaultStatusService : IVaultStatusService
             EffectiveSecretSource: effectiveSecretSource,
             AuthStatus: authStatus,
             DirectVaultApiCalled: startupState.DirectVaultApiCalled,
-            StartupTraceSteps: startupState.TraceSteps,
-            AgentFileInfo: liveAgentFileInfo ?? startupState.AgentFileInfo);
+            StartupTraceSteps: startupState.TraceSteps);
     }
 
     private string ReadBaselineSecretMessageFromAppSettings()
