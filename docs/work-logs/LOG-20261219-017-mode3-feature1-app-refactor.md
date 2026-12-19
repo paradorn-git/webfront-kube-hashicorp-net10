@@ -2,9 +2,9 @@
 log_id: LOG-20261219-017
 date: 2026-12-19
 title: "Mode 3 Feature 1: Refactor .NET 10 App & Tests to Direct mTLS + PKCS#12 .pfx File (PR #14, #15)"
-status: Pending Approval
-approved_by: ""
-approved_at: ""
+status: Approved
+approved_by: "User"
+approved_at: "2026-12-19"
 ---
 
 # LOG-20261219-017: Mode 3 Feature 1 — Refactor .NET 10 App & Tests to Direct mTLS + PKCS#12 `.pfx` File (`PR #14`, `PR #15`)
@@ -24,7 +24,7 @@ approved_at: ""
 - [x] แก้ไข test isolation bug (`ISS-001`) ผ่าน follow-up PR #15 (ไม่แก้โค้ดเอง)
 - [x] ทดสอบอิสระหลัง merge ครั้งสุดท้ายบน `D:\Github\Webfront-Net10`: legacy ref scan (`0` hits in `src/`), `dotnet build Webfront.Net10.slnx -warnaserror` (`0W/0E`), `dotnet test Webfront.Net10.slnx --no-build` (`36/36 Passed`)
 - [x] เก็บหลักฐาน (Evidence) และบันทึก Issue, Resolution และ Learning เรียบร้อย
-- [ ] ได้รับการอนุมัติ (Approved) จากผู้ใช้งาน
+- [x] ได้รับการอนุมัติ (Approved) จากผู้ใช้งาน
 
 ## 2. Testing
 | Test / Check | Command / Method | Result | Notes |
@@ -73,7 +73,7 @@ approved_at: ""
 - **Result**: `Approved (Merged)` — PR #14 & PR #15 verified with 0 defects, 0 warnings, 36/36 tests passing on `D:\Github\Webfront-Net10`.
 
 ## 7. Approval
-- **Status**: `Pending`
+- **Status**: `Approved`
 - **Reviewer**: `User`
-- **Approved At**: `-`
-- **Notes**: รอการยืนยันจากผู้ใช้งานก่อนดำเนินการต่อ Feature 2 (`feat/mode2-pfx-scripts-docs-e2e`, `LOG-20261219-018`)
+- **Approved At**: `2026-12-19`
+- **Notes**: Approved by user. Proceeding to Feature 2 (`feat/mode2-pfx-scripts-docs-e2e`, `LOG-20261219-018`).
