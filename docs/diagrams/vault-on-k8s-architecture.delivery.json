@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "52531549-ce79-445c-949b-5cb2fd7f9bae",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\vault-on-k8s-architecture.json",
+  "output": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\vault-on-k8s-architecture.html",
+  "specification": {
+    "sha256": "3da7911fec312d5eab2c8a65546f929ecb5cd30d833eafae228ff1ccea6e543e",
+    "bytes": 11429
+  },
+  "artifact": {
+    "sha256": "447c2182a0b8aa8b2067c9a09ebe1ddbfc3a3581f95411dbc8811259c7caec07",
+    "bytes": 1281805
+  }
+}

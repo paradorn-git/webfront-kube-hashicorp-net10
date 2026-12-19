@@ -1,0 +1,226 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Step-by-Step Lifecycle: เตรียมระบบ Deploy Vault on K8s, Dual-Auth & Secret Rotation",
+    "locale": "th",
+    "output": "docs/diagrams/vault-on-k8s-lifecycle.html",
+    "quality_profile": "showcase",
+    "parentHref": "vault-on-k8s-architecture.html"
+  },
+  "lanes": [
+    { "id": "pki_infra", "label": "1. PKI & K8s Infra" },
+    { "id": "vault_ops", "label": "2. Vault on K8s Ops" },
+    { "id": "auth_apps", "label": "3. Dual-Auth & Apps" },
+    { "id": "guards", "label": "4. Guards & Recovery", "variant": "exception" }
+  ],
+  "phases": [
+    {
+      "id": "phase_prepare",
+      "label": "Prepare PKI & Cluster",
+      "fromCol": 0,
+      "toCol": 1
+    },
+    {
+      "id": "phase_deploy",
+      "label": "Deploy & Unseal Vault",
+      "fromCol": 2,
+      "toCol": 3,
+      "variant": "emphasis"
+    },
+    {
+      "id": "phase_dual_auth",
+      "label": "Bootstrap, Wire & Verify",
+      "fromCol": 4,
+      "toCol": 5,
+      "variant": "dashed"
+    }
+  ],
+  "mainPath": [
+    "gen_pki",
+    "create_kind",
+    "deploy_vault",
+    "init_unseal",
+    "config_auth",
+    "wire_verify"
+  ],
+  "nodes": [
+    {
+      "id": "gen_pki",
+      "lane": "pki_infra",
+      "col": 0,
+      "type": "security",
+      "icon": "key",
+      "label": "ออก PKI + SANs",
+      "sublabel": "Root CA + K8s DNS",
+      "detail": "ออก/อัปเดต vault-server.crt ให้มี SAN: localhost, 127.0.0.1, vault, vault.vault.svc, vault.vault.svc.cluster.local โดยคง Root CA และ Client Cert ของ IIS เดิมไว้"
+    },
+    {
+      "id": "create_kind",
+      "lane": "pki_infra",
+      "col": 1,
+      "type": "cloud",
+      "icon": "server",
+      "label": "เตรียม K8s & Port",
+      "sublabel": "NodePort 30820->8200",
+      "detail": "หยุด webfront-vault บน Docker Compose เพื่อคืนพอร์ต 8200, อัปเดต kind-config.yaml map hostPort 8200 -> containerPort 30820 (+ 30085-30087), สร้าง Namespace vault + webfront + RBAC"
+    },
+    {
+      "id": "deploy_vault",
+      "lane": "vault_ops",
+      "col": 2,
+      "type": "backend",
+      "icon": "cloud",
+      "label": "Deploy Vault Pod",
+      "sublabel": "StatefulSet + PVC + TLS",
+      "detail": "Sync Secret vault-tls (server crt/key + root-ca) และ ConfigMap vault-config, Deploy StatefulSet hashicorp/vault:1.21.4 + PVC ถาวร + Service ClusterIP/NodePort"
+    },
+    {
+      "id": "init_unseal",
+      "lane": "vault_ops",
+      "col": 3,
+      "type": "security",
+      "icon": "lock",
+      "label": "Init & Unseal",
+      "sublabel": "Health HTTP 200",
+      "detail": "รัน operator init เก็บ unseal keys / root token ใน vault/init/ (git-ignored) แล้ว unseal จน /v1/sys/health คืน HTTP 200 (initialized=true, sealed=false)"
+    },
+    {
+      "id": "config_auth",
+      "lane": "auth_apps",
+      "col": 4,
+      "type": "security",
+      "icon": "security",
+      "label": "Bootstrap Dual-Auth",
+      "sublabel": "KV v2 + cert + k8s",
+      "detail": "เปิด KV v2 secret/, สร้าง policy webfront-net10-read, ตั้ง auth/cert (Root CA + allowed_common_names สำหรับ IIS) และ auth/kubernetes (https://kubernetes.default.svc + TokenReview)"
+    },
+    {
+      "id": "wire_verify",
+      "lane": "auth_apps",
+      "col": 5,
+      "type": "frontend",
+      "icon": "success",
+      "label": "เชื่อม & Verify E2E",
+      "sublabel": "IIS + K8s + Rotate",
+      "detail": "ชี้ K8s Pods ไป https://vault.vault.svc.cluster.local:8200, คง IIS (:8085/:8086) ชี้ https://localhost:8200 แล้วรัน verify-e2e.ps1 (7/7), verify-k8s-e2e.ps1 (3/3) และทดสอบ Secret Rotation"
+    },
+    {
+      "id": "err_tls_san",
+      "lane": "guards",
+      "col": 2,
+      "type": "security",
+      "icon": "failure",
+      "label": "หยุด: TLS SAN ผิด",
+      "sublabel": "แก้ SAN & Sync ใหม่",
+      "detail": "หาก Pod หรือ IIS ฟ้อง RemoteCertificateNameMismatch / UnknownCA ให้หยุด rollout, ออก server cert SAN ใหม่ และ sync Secret vault-tls + ConfigMap vault-root-ca"
+    },
+    {
+      "id": "err_sealed",
+      "lane": "guards",
+      "col": 3,
+      "type": "security",
+      "icon": "lock",
+      "label": "Vault Sealed (503)",
+      "sublabel": "รัน Unseal หลัง Restart",
+      "detail": "เมื่อ Pod vault-0 restart Vault จะกลับสู่สถานะ Sealed (HTTP 503) ต้องรัน unseal script ด้วย keys จาก vault/init/ หรือเปิด Auto-Unseal (KMS) ใน Production"
+    },
+    {
+      "id": "err_auth_fallback",
+      "lane": "guards",
+      "col": 5,
+      "type": "security",
+      "icon": "stop",
+      "label": "Auth Fail -> Fallback",
+      "sublabel": "HTTP 400/403 -> \"\"",
+      "detail": "กรณี Cert/SA ไม่ได้รับอนุญาต Vault ปฏิเสธด้วย 400/403 แอปทุกตัวทั้ง IIS และ K8s จะ Fallback เป็นค่าว่าง \"\" โดยไม่ล่ม"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "from": "gen_pki",
+      "to": "create_kind",
+      "label": "Certs พร้อม",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e2",
+      "from": "create_kind",
+      "to": "deploy_vault",
+      "label": "Cluster พร้อม",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e3",
+      "from": "deploy_vault",
+      "to": "init_unseal",
+      "label": "Pod Running",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e4",
+      "from": "init_unseal",
+      "to": "config_auth",
+      "label": "Unsealed 200",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e5",
+      "from": "config_auth",
+      "to": "wire_verify",
+      "label": "Roles & Policy พร้อม",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e_err_tls",
+      "from": "deploy_vault",
+      "to": "err_tls_san",
+      "label": "TLS / SAN ผิด",
+      "variant": "security",
+      "role": "error"
+    },
+    {
+      "id": "e_err_seal",
+      "from": "init_unseal",
+      "to": "err_sealed",
+      "label": "Restart / 503",
+      "variant": "security",
+      "role": "error"
+    },
+    {
+      "id": "e_fix_seal",
+      "from": "err_sealed",
+      "to": "config_auth",
+      "label": "Unsealed (200)",
+      "variant": "dashed",
+      "role": "branch"
+    },
+    {
+      "id": "e_err_auth",
+      "from": "wire_verify",
+      "to": "err_auth_fallback",
+      "label": "Cert/SA ผิด (403)",
+      "variant": "security",
+      "role": "error"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "amber",
+      "title": "ข้อควรระวังเรื่องพอร์ต 8200 บนเครื่อง Local",
+      "items": [
+        "ต้องหยุด Docker container webfront-vault ก่อน เพื่อให้ kind-webfront-k8s จับ hostPort 8200 -> NodePort 30820 ได้",
+        "เมื่อย้าย Vault มาอยู่บน K8s ที่ :8200 เหมือนเดิม ฝั่ง IIS (:8085 / :8086) จะเชื่อมต่อได้ทันทีโดยไม่ต้องเปลี่ยน URL"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Production Hardening (อื่นๆ ที่ควรเตรียมเพิ่ม)",
+      "items": [
+        "Production แนะนำใช้ Raft HA (3-5 replicas) + Auto-Unseal (Cloud KMS / Transit) แทน Manual Unseal",
+        "เปิด Audit Device (stdout/file), จำกัด NetworkPolicy เฉพาะพอร์ต 8200 และหมุนเวียน Client Cert ก่อนหมดอายุ"
+      ]
+    }
+  ]
+}

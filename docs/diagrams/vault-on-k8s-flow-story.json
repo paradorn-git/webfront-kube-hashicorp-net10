@@ -1,0 +1,102 @@
+{
+  "schema_version": 1,
+  "kind": "story-choreography",
+  "id": "vault-on-k8s-auth-flows",
+  "title": "Animation Flow: HashiCorp Vault on K8s — Dual-Auth (IIS auth/cert & K8s auth/kubernetes)",
+  "caption": "ลำดับการไหลของข้อมูลและการยืนยันตัวตนแบบ Animation Line แยกจากหน้า Architecture หลัก",
+  "locale": "th",
+  "loop": true,
+  "views": [
+    {
+      "id": "arch",
+      "type": "architecture",
+      "input": "vault-on-k8s-architecture.html"
+    }
+  ],
+  "steps": [
+    {
+      "view": "arch",
+      "badge": "STEP 1 / 7",
+      "title": "PKI Trust Root & สิ่งที่ต้องเตรียม (1 Root CA)",
+      "body": "Local Root CA ตัวเดียวเซ็นทั้ง Vault Server Cert (SAN: localhost + vault.vault.svc.cluster.local) และ Client Cert รายแอปสำหรับ IIS (1 App = 1 Cert)",
+      "focus": ["root_ca", "iis_prereq", "vault_server"],
+      "trace": {
+        "edges": ["ca_sign_iis", "ca_sign_vault"],
+        "action": "parallel",
+        "travel": 1.6
+      }
+    },
+    {
+      "view": "arch",
+      "badge": "STEP 2 / 7",
+      "title": "Flow 1A: IIS Mode 1 — Vault Agent (auth/cert)",
+      "body": "Vault Agent รายแอปถือ Client Cert + ACL ยิง mTLS ผ่าน NodePort 30820 (TLS Passthrough :8200) ไปยัง Vault Pod เพื่อตรวจ CA + CN แล้วอ่าน KV v2 ตาม Policy",
+      "focus": ["iis_prereq", "vault_agent_win", "vault_svc", "vault_server", "vault_storage"],
+      "trace": {
+        "edges": ["cert_to_agent", "agent_call_vault", "svc_to_vault", "vault_to_storage"],
+        "action": "trace",
+        "travel": 1.4
+      }
+    },
+    {
+      "view": "arch",
+      "badge": "STEP 3 / 7",
+      "title": "Flow 1A (ต่อ): Render appsettings.vault.json เข้า IIS App",
+      "body": "Vault Agent เขียนไฟล์ appsettings.vault.json แบบ atomic (NTFS ACL เฉพาะ AppPool) และ IIS App (:8085) โหลดค่าอัตโนมัติผ่าน reloadOnChange โดยไม่ถือ Private Key",
+      "focus": ["vault_agent_win", "iis_app_agent"],
+      "trace": {
+        "edges": ["agent_render_app"],
+        "action": "trace",
+        "travel": 1.5
+      }
+    },
+    {
+      "view": "arch",
+      "badge": "STEP 4 / 7",
+      "title": "Flow 1B: IIS Mode 2 — Direct mTLS (auth/cert)",
+      "body": "IIS App (:8086) โหลด Client Cert จาก PFX หรือ Cert:\\LocalMachine\\My ด้วย CustomRootTrust CA Pinning แล้วยิง /v1/auth/cert/login ไปยัง Vault on K8s โดยตรง",
+      "focus": ["iis_prereq", "iis_app_direct", "vault_svc", "vault_server", "vault_storage"],
+      "trace": {
+        "edges": ["cert_to_direct", "direct_call_vault", "svc_to_vault", "vault_to_storage"],
+        "action": "trace",
+        "travel": 1.4
+      }
+    },
+    {
+      "view": "arch",
+      "badge": "STEP 5 / 7",
+      "title": "Flow 2A: K8s Direct ServiceAccount (auth/kubernetes)",
+      "body": "Pod Direct SA (:30085) ส่ง Projected SA JWT ไปยัง vault.vault.svc:8200 -> Vault เรียก K8s API TokenReview (:6443 ภายในคลัสเตอร์) -> ตรวจ Role แล้วคืน KV v2",
+      "focus": ["k8s_direct_sa", "vault_svc", "vault_server", "k8s_api", "vault_storage"],
+      "trace": {
+        "edges": ["k8s_direct_call", "svc_to_vault", "vault_tokenreview", "vault_to_storage"],
+        "action": "trace",
+        "travel": 1.4
+      }
+    },
+    {
+      "view": "arch",
+      "badge": "STEP 6 / 7",
+      "title": "Flow 2B: K8s Vault Agent Sidecar (auth/kubernetes)",
+      "body": "Pod Agent Sidecar (:30086) ให้ Vault Agent Init/Sidecar ใช้ webfront-net10-sa ยืนยันตัวตนผ่าน TokenReview แล้ว render Secret ลง emptyDir ให้ .NET 10 อ่าน",
+      "focus": ["k8s_agent_pod", "vault_svc", "vault_server", "k8s_api", "vault_storage"],
+      "trace": {
+        "edges": ["k8s_agent_call", "svc_to_vault", "vault_tokenreview", "vault_to_storage"],
+        "action": "trace",
+        "travel": 1.4
+      }
+    },
+    {
+      "view": "arch",
+      "badge": "STEP 7 / 7",
+      "title": "Guard & Fail-Safe Fallback (HTTP 400 / 403 -> ค่าว่าง \"\")",
+      "body": "หากใช้ Unauthorized SA (:30087), Client Cert CN ผิด หรือ Vault Sealed ระบบปฏิเสธ HTTP 400/403/503 และทุกแอป Fallback ใช้ค่าว่าง \"\" จาก appsettings.json โดยไม่ล่ม",
+      "focus": ["k8s_unauth_sa", "vault_svc", "appsettings_fallback", "iis_app_agent", "iis_app_direct"],
+      "trace": {
+        "edges": ["k8s_unauth_call", "agent_fallback", "direct_fallback"],
+        "action": "parallel",
+        "travel": 1.6
+      }
+    }
+  ]
+}

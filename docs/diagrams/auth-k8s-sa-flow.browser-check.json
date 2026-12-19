@@ -1,0 +1,1624 @@
+{
+  "schemaVersion": 1,
+  "ok": false,
+  "command": "browser-check",
+  "evidenceKind": "automated-browser",
+  "status": "fail",
+  "visualReview": "not-requested",
+  "provenance": "current",
+  "deliveryReceiptId": "4b75b5cc-e5ef-440c-a33a-1648cca124ac",
+  "artifact": {
+    "path": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\auth-k8s-sa-flow.html",
+    "sha256": "a05c09607c366f3fdeb9f50358c73d7dfbeca0e3ad2a72c3af322722cedfc911",
+    "bytes": 1249034
+  },
+  "state": {
+    "detail": "read",
+    "motion": "still"
+  },
+  "chrome": {
+    "status": "available",
+    "executable": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
+  },
+  "diagnostics": [
+    {
+      "code": "viewer/primary-label-collision",
+      "severity": "error",
+      "message": "Label \"Phase 3: Guard & Fail-Safe (Unauthorized SA / Missing Token)\" spills outside its bounds or overlaps other rendered content.",
+      "subject": {
+        "artifact": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\auth-k8s-sa-flow.html",
+        "viewport": {
+          "width": 1440,
+          "height": 900,
+          "theme": "light"
+        },
+        "diagramType": "sequence"
+      },
+      "evidence": {
+        "label": "Phase 3: Guard & Fail-Safe (Unauthorized SA / Missing Token)",
+        "role": "sequence-segment",
+        "owner": "2",
+        "qualityProfile": "showcase",
+        "collisions": [
+          {
+            "line": 1,
+            "coordinateUnit": "svg",
+            "rect": {
+              "left": 62,
+              "top": 541.96,
+              "right": 385.82,
+              "bottom": 554.01
+            },
+            "kind": "spill",
+            "competitor": "own-label-mask",
+            "box": {
+              "left": 56,
+              "top": 538,
+              "right": 382,
+              "bottom": 556
+            },
+            "spill": {
+              "left": 0,
+              "top": 0,
+              "right": 3.82,
+              "bottom": 0
+            }
+          }
+        ]
+      },
+      "supportedFixes": [
+        "shorten the segment caption or adjust its range so the title clears the participant cards, deliver the updated source, and rerun browser-check"
+      ]
+    },
+    {
+      "code": "viewer/primary-label-collision",
+      "severity": "error",
+      "message": "Label \"Phase 3: Guard & Fail-Safe (Unauthorized SA / Missing Token)\" spills outside its bounds or overlaps other rendered content.",
+      "subject": {
+        "artifact": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\auth-k8s-sa-flow.html",
+        "viewport": {
+          "width": 1600,
+          "height": 1000,
+          "theme": "light"
+        },
+        "diagramType": "sequence"
+      },
+      "evidence": {
+        "label": "Phase 3: Guard & Fail-Safe (Unauthorized SA / Missing Token)",
+        "role": "sequence-segment",
+        "owner": "2",
+        "qualityProfile": "showcase",
+        "collisions": [
+          {
+            "line": 1,
+            "coordinateUnit": "svg",
+            "rect": {
+              "left": 62,
+              "top": 541.45,
+              "right": 385.8,
+              "bottom": 553.86
+            },
+            "kind": "spill",
+            "competitor": "own-label-mask",
+            "box": {
+              "left": 56,
+              "top": 538,
+              "right": 382,
+              "bottom": 556
+            },
+            "spill": {
+              "left": 0,
+              "top": 0,
+              "right": 3.8,
+              "bottom": 0
+            }
+          }
+        ]
+      },
+      "supportedFixes": [
+        "shorten the segment caption or adjust its range so the title clears the participant cards, deliver the updated source, and rerun browser-check"
+      ]
+    },
+    {
+      "code": "viewer/primary-label-collision",
+      "severity": "error",
+      "message": "Label \"Phase 3: Guard & Fail-Safe (Unauthorized SA / Missing Token)\" spills outside its bounds or overlaps other rendered content.",
+      "subject": {
+        "artifact": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\auth-k8s-sa-flow.html",
+        "viewport": {
+          "width": 1920,
+          "height": 1080,
+          "theme": "light"
+        },
+        "diagramType": "sequence"
+      },
+      "evidence": {
+        "label": "Phase 3: Guard & Fail-Safe (Unauthorized SA / Missing Token)",
+        "role": "sequence-segment",
+        "owner": "2",
+        "qualityProfile": "showcase",
+        "collisions": [
+          {
+            "line": 1,
+            "coordinateUnit": "svg",
+            "rect": {
+              "left": 62,
+              "top": 541.42,
+              "right": 385.97,
+              "bottom": 553.61
+            },
+            "kind": "spill",
+            "competitor": "own-label-mask",
+            "box": {
+              "left": 56,
+              "top": 538,
+              "right": 382,
+              "bottom": 556
+            },
+            "spill": {
+              "left": 0,
+              "top": 0,
+              "right": 3.97,
+              "bottom": 0
+            }
+          }
+        ]
+      },
+      "supportedFixes": [
+        "shorten the segment caption or adjust its range so the title clears the participant cards, deliver the updated source, and rerun browser-check"
+      ]
+    },
+    {
+      "code": "viewer/primary-label-collision",
+      "severity": "error",
+      "message": "Label \"Phase 3: Guard & Fail-Safe (Unauthorized SA / Missing Token)\" spills outside its bounds or overlaps other rendered content.",
+      "subject": {
+        "artifact": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\auth-k8s-sa-flow.html",
+        "viewport": {
+          "width": 2048,
+          "height": 1320,
+          "theme": "light"
+        },
+        "diagramType": "sequence"
+      },
+      "evidence": {
+        "label": "Phase 3: Guard & Fail-Safe (Unauthorized SA / Missing Token)",
+        "role": "sequence-segment",
+        "owner": "2",
+        "qualityProfile": "showcase",
+        "collisions": [
+          {
+            "line": 1,
+            "coordinateUnit": "svg",
+            "rect": {
+              "left": 62,
+              "top": 541.86,
+              "right": 385.8,
+              "bottom": 553.49
+            },
+            "kind": "spill",
+            "competitor": "own-label-mask",
+            "box": {
+              "left": 56,
+              "top": 538,
+              "right": 382,
+              "bottom": 556
+            },
+            "spill": {
+              "left": 0,
+              "top": 0,
+              "right": 3.8,
+              "bottom": 0
+            }
+          }
+        ]
+      },
+      "supportedFixes": [
+        "shorten the segment caption or adjust its range so the title clears the participant cards, deliver the updated source, and rerun browser-check"
+      ]
+    },
+    {
+      "code": "viewer/primary-label-collision",
+      "severity": "error",
+      "message": "Label \"Phase 3: Guard & Fail-Safe (Unauthorized SA / Missing Token)\" spills outside its bounds or overlaps other rendered content.",
+      "subject": {
+        "artifact": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\auth-k8s-sa-flow.html",
+        "viewport": {
+          "width": 1440,
+          "height": 900,
+          "theme": "dark"
+        },
+        "diagramType": "sequence"
+      },
+      "evidence": {
+        "label": "Phase 3: Guard & Fail-Safe (Unauthorized SA / Missing Token)",
+        "role": "sequence-segment",
+        "owner": "2",
+        "qualityProfile": "showcase",
+        "collisions": [
+          {
+            "line": 1,
+            "coordinateUnit": "svg",
+            "rect": {
+              "left": 62,
+              "top": 541.96,
+              "right": 385.82,
+              "bottom": 554.01
+            },
+            "kind": "spill",
+            "competitor": "own-label-mask",
+            "box": {
+              "left": 56,
+              "top": 538,
+              "right": 382,
+              "bottom": 556
+            },
+            "spill": {
+              "left": 0,
+              "top": 0,
+              "right": 3.82,
+              "bottom": 0
+            }
+          }
+        ]
+      },
+      "supportedFixes": [
+        "shorten the segment caption or adjust its range so the title clears the participant cards, deliver the updated source, and rerun browser-check"
+      ]
+    },
+    {
+      "code": "viewer/primary-label-collision",
+      "severity": "error",
+      "message": "Label \"Phase 3: Guard & Fail-Safe (Unauthorized SA / Missing Token)\" spills outside its bounds or overlaps other rendered content.",
+      "subject": {
+        "artifact": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\auth-k8s-sa-flow.html",
+        "viewport": {
+          "width": 2048,
+          "height": 1320,
+          "theme": "dark"
+        },
+        "diagramType": "sequence"
+      },
+      "evidence": {
+        "label": "Phase 3: Guard & Fail-Safe (Unauthorized SA / Missing Token)",
+        "role": "sequence-segment",
+        "owner": "2",
+        "qualityProfile": "showcase",
+        "collisions": [
+          {
+            "line": 1,
+            "coordinateUnit": "svg",
+            "rect": {
+              "left": 62,
+              "top": 541.86,
+              "right": 385.8,
+              "bottom": 553.49
+            },
+            "kind": "spill",
+            "competitor": "own-label-mask",
+            "box": {
+              "left": 56,
+              "top": 538,
+              "right": 382,
+              "bottom": 556
+            },
+            "spill": {
+              "left": 0,
+              "top": 0,
+              "right": 3.8,
+              "bottom": 0
+            }
+          }
+        ]
+      },
+      "supportedFixes": [
+        "shorten the segment caption or adjust its range so the title clears the participant cards, deliver the updated source, and rerun browser-check"
+      ]
+    }
+  ],
+  "containment": {
+    "status": "pass",
+    "policy": "fit-or-reader-declared-readable-vertical-scroll",
+    "viewports": [
+      {
+        "width": 1440,
+        "height": 900,
+        "theme": "light",
+        "innerWidth": 1440,
+        "innerHeight": 900,
+        "scrollWidth": 1440,
+        "scrollHeight": 1328,
+        "overflowX": false,
+        "overflowY": true,
+        "verticalScrollAccepted": true,
+        "overflowDisposition": "readable-vertical-scroll",
+        "readerLayout": "adaptive",
+        "readerOverflow": "authored",
+        "readerFit": "width-first",
+        "diagramType": "sequence",
+        "qualityProfile": "showcase",
+        "primaryLabelCollisions": [
+          {
+            "role": "sequence-segment",
+            "owner": "2",
+            "label": "Phase 3: Guard & Fail-Safe (Unauthorized SA / Missing Token)",
+            "collisions": [
+              {
+                "line": 1,
+                "coordinateUnit": "svg",
+                "rect": {
+                  "left": 62,
+                  "top": 541.96,
+                  "right": 385.82,
+                  "bottom": 554.01
+                },
+                "kind": "spill",
+                "competitor": "own-label-mask",
+                "box": {
+                  "left": 56,
+                  "top": 538,
+                  "right": 382,
+                  "bottom": 556
+                },
+                "spill": {
+                  "left": 0,
+                  "top": 0,
+                  "right": 3.82,
+                  "bottom": 0
+                }
+              }
+            ]
+          }
+        ],
+        "primaryLabelCheckStatus": "checked",
+        "ok": true,
+        "readerWidth": 1376,
+        "diagramWidth": 1346,
+        "pageComposition": {
+          "bodyPaddingPx": 12,
+          "headerPx": 119,
+          "diagramChromePx": 78,
+          "svgPx": 1119,
+          "cardsPx": 0,
+          "viewBoxHeight": 843
+        },
+        "viewBoxWidth": 1014,
+        "minimumProjectedNodeTextPx": 7,
+        "minimumProjectedNonEdgeTextPx": 8,
+        "minimumProjectedEdgeTextPx": 7,
+        "minimumProjectedNodeText": "In-cluster call ไปhttps://kubernetes.default.svc(ไม่ต้องเปิด :6443ออกนอกคลัสเตอร์)",
+        "minimumProjectedNodeTextDetail": "edge",
+        "minimumProjectedNodeTextOwner": {
+          "kind": "edge",
+          "id": "k3_tokenreview",
+          "from": "vault_k8s",
+          "to": "k8s_api"
+        },
+        "minimumRequiredNodeTextPx": 6,
+        "readabilityOk": false,
+        "hasLegend": true,
+        "hasNavigationDock": true,
+        "legendDockIntersectionArea": 0,
+        "dockStageIntersectionArea": 0,
+        "dockStageGap": 10,
+        "requiredDockStageGap": 10,
+        "viewerChromeStageOk": true,
+        "viewerChromeReserve": 54,
+        "viewerChromeActive": true,
+        "viewerChromeOk": true,
+        "resolvedTheme": "light"
+      },
+      {
+        "width": 1600,
+        "height": 1000,
+        "theme": "light",
+        "innerWidth": 1600,
+        "innerHeight": 1000,
+        "scrollWidth": 1600,
+        "scrollHeight": 1142,
+        "overflowX": false,
+        "overflowY": true,
+        "verticalScrollAccepted": true,
+        "overflowDisposition": "readable-vertical-scroll",
+        "readerLayout": "adaptive",
+        "readerOverflow": "authored",
+        "readerFit": "width-first",
+        "diagramType": "sequence",
+        "qualityProfile": "showcase",
+        "primaryLabelCollisions": [
+          {
+            "role": "sequence-segment",
+            "owner": "2",
+            "label": "Phase 3: Guard & Fail-Safe (Unauthorized SA / Missing Token)",
+            "collisions": [
+              {
+                "line": 1,
+                "coordinateUnit": "svg",
+                "rect": {
+                  "left": 62,
+                  "top": 541.45,
+                  "right": 385.8,
+                  "bottom": 553.86
+                },
+                "kind": "spill",
+                "competitor": "own-label-mask",
+                "box": {
+                  "left": 56,
+                  "top": 538,
+                  "right": 382,
+                  "bottom": 556
+                },
+                "spill": {
+                  "left": 0,
+                  "top": 0,
+                  "right": 3.8,
+                  "bottom": 0
+                }
+              }
+            ]
+          }
+        ],
+        "primaryLabelCheckStatus": "checked",
+        "ok": true,
+        "readerWidth": 1536,
+        "diagramWidth": 1062,
+        "pageComposition": {
+          "bodyPaddingPx": 64,
+          "headerPx": 111,
+          "diagramChromePx": 84,
+          "svgPx": 883,
+          "cardsPx": 0,
+          "viewBoxHeight": 843
+        },
+        "viewBoxWidth": 1014,
+        "minimumProjectedNodeTextPx": 7,
+        "minimumProjectedNonEdgeTextPx": 8,
+        "minimumProjectedEdgeTextPx": 7,
+        "minimumProjectedNodeText": "In-cluster call ไปhttps://kubernetes.default.svc(ไม่ต้องเปิด :6443ออกนอกคลัสเตอร์)",
+        "minimumProjectedNodeTextDetail": "edge",
+        "minimumProjectedNodeTextOwner": {
+          "kind": "edge",
+          "id": "k3_tokenreview",
+          "from": "vault_k8s",
+          "to": "k8s_api"
+        },
+        "minimumRequiredNodeTextPx": 6,
+        "readabilityOk": false,
+        "hasLegend": true,
+        "hasNavigationDock": true,
+        "legendDockIntersectionArea": 0,
+        "dockStageIntersectionArea": 0,
+        "dockStageGap": 10,
+        "requiredDockStageGap": 10,
+        "viewerChromeStageOk": true,
+        "viewerChromeReserve": 54,
+        "viewerChromeActive": true,
+        "viewerChromeOk": true,
+        "resolvedTheme": "light"
+      },
+      {
+        "width": 1920,
+        "height": 1080,
+        "theme": "light",
+        "innerWidth": 1920,
+        "innerHeight": 1080,
+        "scrollWidth": 1920,
+        "scrollHeight": 1227,
+        "overflowX": false,
+        "overflowY": true,
+        "verticalScrollAccepted": true,
+        "overflowDisposition": "readable-vertical-scroll",
+        "readerLayout": "adaptive",
+        "readerOverflow": "authored",
+        "readerFit": "width-first",
+        "diagramType": "sequence",
+        "qualityProfile": "showcase",
+        "primaryLabelCollisions": [
+          {
+            "role": "sequence-segment",
+            "owner": "2",
+            "label": "Phase 3: Guard & Fail-Safe (Unauthorized SA / Missing Token)",
+            "collisions": [
+              {
+                "line": 1,
+                "coordinateUnit": "svg",
+                "rect": {
+                  "left": 62,
+                  "top": 541.42,
+                  "right": 385.97,
+                  "bottom": 553.61
+                },
+                "kind": "spill",
+                "competitor": "own-label-mask",
+                "box": {
+                  "left": 56,
+                  "top": 538,
+                  "right": 382,
+                  "bottom": 556
+                },
+                "spill": {
+                  "left": 0,
+                  "top": 0,
+                  "right": 3.97,
+                  "bottom": 0
+                }
+              }
+            ]
+          }
+        ],
+        "primaryLabelCheckStatus": "checked",
+        "ok": true,
+        "readerWidth": 1856,
+        "diagramWidth": 1164,
+        "pageComposition": {
+          "bodyPaddingPx": 64,
+          "headerPx": 111,
+          "diagramChromePx": 84,
+          "svgPx": 968,
+          "cardsPx": 0,
+          "viewBoxHeight": 843
+        },
+        "viewBoxWidth": 1014,
+        "minimumProjectedNodeTextPx": 7,
+        "minimumProjectedNonEdgeTextPx": 8,
+        "minimumProjectedEdgeTextPx": 7,
+        "minimumProjectedNodeText": "In-cluster call ไปhttps://kubernetes.default.svc(ไม่ต้องเปิด :6443ออกนอกคลัสเตอร์)",
+        "minimumProjectedNodeTextDetail": "edge",
+        "minimumProjectedNodeTextOwner": {
+          "kind": "edge",
+          "id": "k3_tokenreview",
+          "from": "vault_k8s",
+          "to": "k8s_api"
+        },
+        "minimumRequiredNodeTextPx": 6,
+        "readabilityOk": false,
+        "hasLegend": true,
+        "hasNavigationDock": true,
+        "legendDockIntersectionArea": 0,
+        "dockStageIntersectionArea": 0,
+        "dockStageGap": 10,
+        "requiredDockStageGap": 10,
+        "viewerChromeStageOk": true,
+        "viewerChromeReserve": 54,
+        "viewerChromeActive": true,
+        "viewerChromeOk": true,
+        "resolvedTheme": "light"
+      },
+      {
+        "width": 2048,
+        "height": 1320,
+        "theme": "light",
+        "innerWidth": 2048,
+        "innerHeight": 1320,
+        "scrollWidth": 2048,
+        "scrollHeight": 1320,
+        "overflowX": false,
+        "overflowY": false,
+        "verticalScrollAccepted": false,
+        "overflowDisposition": "contained",
+        "readerLayout": "adaptive",
+        "readerOverflow": null,
+        "readerFit": "width-first",
+        "diagramType": "sequence",
+        "qualityProfile": "showcase",
+        "primaryLabelCollisions": [
+          {
+            "role": "sequence-segment",
+            "owner": "2",
+            "label": "Phase 3: Guard & Fail-Safe (Unauthorized SA / Missing Token)",
+            "collisions": [
+              {
+                "line": 1,
+                "coordinateUnit": "svg",
+                "rect": {
+                  "left": 62,
+                  "top": 541.86,
+                  "right": 385.8,
+                  "bottom": 553.49
+                },
+                "kind": "spill",
+                "competitor": "own-label-mask",
+                "box": {
+                  "left": 56,
+                  "top": 538,
+                  "right": 382,
+                  "bottom": 556
+                },
+                "spill": {
+                  "left": 0,
+                  "top": 0,
+                  "right": 3.8,
+                  "bottom": 0
+                }
+              }
+            ]
+          }
+        ],
+        "primaryLabelCheckStatus": "checked",
+        "ok": true,
+        "readerWidth": 1271,
+        "diagramWidth": 1221,
+        "pageComposition": {
+          "bodyPaddingPx": 64,
+          "headerPx": 135,
+          "diagramChromePx": 94,
+          "svgPx": 1015,
+          "cardsPx": 0,
+          "viewBoxHeight": 843
+        },
+        "viewBoxWidth": 1014,
+        "minimumProjectedNodeTextPx": 7,
+        "minimumProjectedNonEdgeTextPx": 8,
+        "minimumProjectedEdgeTextPx": 7,
+        "minimumProjectedNodeText": "In-cluster call ไปhttps://kubernetes.default.svc(ไม่ต้องเปิด :6443ออกนอกคลัสเตอร์)",
+        "minimumProjectedNodeTextDetail": "edge",
+        "minimumProjectedNodeTextOwner": {
+          "kind": "edge",
+          "id": "k3_tokenreview",
+          "from": "vault_k8s",
+          "to": "k8s_api"
+        },
+        "minimumRequiredNodeTextPx": 6,
+        "readabilityOk": false,
+        "hasLegend": true,
+        "hasNavigationDock": true,
+        "legendDockIntersectionArea": 0,
+        "dockStageIntersectionArea": 0,
+        "dockStageGap": 10,
+        "requiredDockStageGap": 10,
+        "viewerChromeStageOk": true,
+        "viewerChromeReserve": 44,
+        "viewerChromeActive": true,
+        "viewerChromeOk": true,
+        "resolvedTheme": "light"
+      }
+    ]
+  },
+  "themeStates": {
+    "status": "pass",
+    "viewports": [
+      {
+        "width": 1440,
+        "height": 900,
+        "requestedTheme": "light",
+        "resolvedTheme": "light",
+        "ok": true
+      },
+      {
+        "width": 1600,
+        "height": 1000,
+        "requestedTheme": "light",
+        "resolvedTheme": "light",
+        "ok": true
+      },
+      {
+        "width": 1920,
+        "height": 1080,
+        "requestedTheme": "light",
+        "resolvedTheme": "light",
+        "ok": true
+      },
+      {
+        "width": 2048,
+        "height": 1320,
+        "requestedTheme": "light",
+        "resolvedTheme": "light",
+        "ok": true
+      },
+      {
+        "width": 1440,
+        "height": 900,
+        "requestedTheme": "dark",
+        "resolvedTheme": "dark",
+        "ok": true
+      },
+      {
+        "width": 2048,
+        "height": 1320,
+        "requestedTheme": "dark",
+        "resolvedTheme": "dark",
+        "ok": true
+      }
+    ]
+  },
+  "readability": {
+    "status": "fail",
+    "minimumProjectedNodeTextPx": 6,
+    "viewports": [
+      {
+        "width": 1440,
+        "height": 900,
+        "theme": "light",
+        "innerWidth": 1440,
+        "innerHeight": 900,
+        "scrollWidth": 1440,
+        "scrollHeight": 1328,
+        "overflowX": false,
+        "overflowY": true,
+        "verticalScrollAccepted": true,
+        "overflowDisposition": "readable-vertical-scroll",
+        "readerLayout": "adaptive",
+        "readerOverflow": "authored",
+        "readerFit": "width-first",
+        "diagramType": "sequence",
+        "qualityProfile": "showcase",
+        "primaryLabelCollisions": [
+          {
+            "role": "sequence-segment",
+            "owner": "2",
+            "label": "Phase 3: Guard & Fail-Safe (Unauthorized SA / Missing Token)",
+            "collisions": [
+              {
+                "line": 1,
+                "coordinateUnit": "svg",
+                "rect": {
+                  "left": 62,
+                  "top": 541.96,
+                  "right": 385.82,
+                  "bottom": 554.01
+                },
+                "kind": "spill",
+                "competitor": "own-label-mask",
+                "box": {
+                  "left": 56,
+                  "top": 538,
+                  "right": 382,
+                  "bottom": 556
+                },
+                "spill": {
+                  "left": 0,
+                  "top": 0,
+                  "right": 3.82,
+                  "bottom": 0
+                }
+              }
+            ]
+          }
+        ],
+        "primaryLabelCheckStatus": "checked",
+        "ok": true,
+        "readerWidth": 1376,
+        "diagramWidth": 1346,
+        "pageComposition": {
+          "bodyPaddingPx": 12,
+          "headerPx": 119,
+          "diagramChromePx": 78,
+          "svgPx": 1119,
+          "cardsPx": 0,
+          "viewBoxHeight": 843
+        },
+        "viewBoxWidth": 1014,
+        "minimumProjectedNodeTextPx": 7,
+        "minimumProjectedNonEdgeTextPx": 8,
+        "minimumProjectedEdgeTextPx": 7,
+        "minimumProjectedNodeText": "In-cluster call ไปhttps://kubernetes.default.svc(ไม่ต้องเปิด :6443ออกนอกคลัสเตอร์)",
+        "minimumProjectedNodeTextDetail": "edge",
+        "minimumProjectedNodeTextOwner": {
+          "kind": "edge",
+          "id": "k3_tokenreview",
+          "from": "vault_k8s",
+          "to": "k8s_api"
+        },
+        "minimumRequiredNodeTextPx": 6,
+        "readabilityOk": false,
+        "hasLegend": true,
+        "hasNavigationDock": true,
+        "legendDockIntersectionArea": 0,
+        "dockStageIntersectionArea": 0,
+        "dockStageGap": 10,
+        "requiredDockStageGap": 10,
+        "viewerChromeStageOk": true,
+        "viewerChromeReserve": 54,
+        "viewerChromeActive": true,
+        "viewerChromeOk": true,
+        "resolvedTheme": "light"
+      },
+      {
+        "width": 1600,
+        "height": 1000,
+        "theme": "light",
+        "innerWidth": 1600,
+        "innerHeight": 1000,
+        "scrollWidth": 1600,
+        "scrollHeight": 1142,
+        "overflowX": false,
+        "overflowY": true,
+        "verticalScrollAccepted": true,
+        "overflowDisposition": "readable-vertical-scroll",
+        "readerLayout": "adaptive",
+        "readerOverflow": "authored",
+        "readerFit": "width-first",
+        "diagramType": "sequence",
+        "qualityProfile": "showcase",
+        "primaryLabelCollisions": [
+          {
+            "role": "sequence-segment",
+            "owner": "2",
+            "label": "Phase 3: Guard & Fail-Safe (Unauthorized SA / Missing Token)",
+            "collisions": [
+              {
+                "line": 1,
+                "coordinateUnit": "svg",
+                "rect": {
+                  "left": 62,
+                  "top": 541.45,
+                  "right": 385.8,
+                  "bottom": 553.86
+                },
+                "kind": "spill",
+                "competitor": "own-label-mask",
+                "box": {
+                  "left": 56,
+                  "top": 538,
+                  "right": 382,
+                  "bottom": 556
+                },
+                "spill": {
+                  "left": 0,
+                  "top": 0,
+                  "right": 3.8,
+                  "bottom": 0
+                }
+              }
+            ]
+          }
+        ],
+        "primaryLabelCheckStatus": "checked",
+        "ok": true,
+        "readerWidth": 1536,
+        "diagramWidth": 1062,
+        "pageComposition": {
+          "bodyPaddingPx": 64,
+          "headerPx": 111,
+          "diagramChromePx": 84,
+          "svgPx": 883,
+          "cardsPx": 0,
+          "viewBoxHeight": 843
+        },
+        "viewBoxWidth": 1014,
+        "minimumProjectedNodeTextPx": 7,
+        "minimumProjectedNonEdgeTextPx": 8,
+        "minimumProjectedEdgeTextPx": 7,
+        "minimumProjectedNodeText": "In-cluster call ไปhttps://kubernetes.default.svc(ไม่ต้องเปิด :6443ออกนอกคลัสเตอร์)",
+        "minimumProjectedNodeTextDetail": "edge",
+        "minimumProjectedNodeTextOwner": {
+          "kind": "edge",
+          "id": "k3_tokenreview",
+          "from": "vault_k8s",
+          "to": "k8s_api"
+        },
+        "minimumRequiredNodeTextPx": 6,
+        "readabilityOk": false,
+        "hasLegend": true,
+        "hasNavigationDock": true,
+        "legendDockIntersectionArea": 0,
+        "dockStageIntersectionArea": 0,
+        "dockStageGap": 10,
+        "requiredDockStageGap": 10,
+        "viewerChromeStageOk": true,
+        "viewerChromeReserve": 54,
+        "viewerChromeActive": true,
+        "viewerChromeOk": true,
+        "resolvedTheme": "light"
+      },
+      {
+        "width": 1920,
+        "height": 1080,
+        "theme": "light",
+        "innerWidth": 1920,
+        "innerHeight": 1080,
+        "scrollWidth": 1920,
+        "scrollHeight": 1227,
+        "overflowX": false,
+        "overflowY": true,
+        "verticalScrollAccepted": true,
+        "overflowDisposition": "readable-vertical-scroll",
+        "readerLayout": "adaptive",
+        "readerOverflow": "authored",
+        "readerFit": "width-first",
+        "diagramType": "sequence",
+        "qualityProfile": "showcase",
+        "primaryLabelCollisions": [
+          {
+            "role": "sequence-segment",
+            "owner": "2",
+            "label": "Phase 3: Guard & Fail-Safe (Unauthorized SA / Missing Token)",
+            "collisions": [
+              {
+                "line": 1,
+                "coordinateUnit": "svg",
+                "rect": {
+                  "left": 62,
+                  "top": 541.42,
+                  "right": 385.97,
+                  "bottom": 553.61
+                },
+                "kind": "spill",
+                "competitor": "own-label-mask",
+                "box": {
+                  "left": 56,
+                  "top": 538,
+                  "right": 382,
+                  "bottom": 556
+                },
+                "spill": {
+                  "left": 0,
+                  "top": 0,
+                  "right": 3.97,
+                  "bottom": 0
+                }
+              }
+            ]
+          }
+        ],
+        "primaryLabelCheckStatus": "checked",
+        "ok": true,
+        "readerWidth": 1856,
+        "diagramWidth": 1164,
+        "pageComposition": {
+          "bodyPaddingPx": 64,
+          "headerPx": 111,
+          "diagramChromePx": 84,
+          "svgPx": 968,
+          "cardsPx": 0,
+          "viewBoxHeight": 843
+        },
+        "viewBoxWidth": 1014,
+        "minimumProjectedNodeTextPx": 7,
+        "minimumProjectedNonEdgeTextPx": 8,
+        "minimumProjectedEdgeTextPx": 7,
+        "minimumProjectedNodeText": "In-cluster call ไปhttps://kubernetes.default.svc(ไม่ต้องเปิด :6443ออกนอกคลัสเตอร์)",
+        "minimumProjectedNodeTextDetail": "edge",
+        "minimumProjectedNodeTextOwner": {
+          "kind": "edge",
+          "id": "k3_tokenreview",
+          "from": "vault_k8s",
+          "to": "k8s_api"
+        },
+        "minimumRequiredNodeTextPx": 6,
+        "readabilityOk": false,
+        "hasLegend": true,
+        "hasNavigationDock": true,
+        "legendDockIntersectionArea": 0,
+        "dockStageIntersectionArea": 0,
+        "dockStageGap": 10,
+        "requiredDockStageGap": 10,
+        "viewerChromeStageOk": true,
+        "viewerChromeReserve": 54,
+        "viewerChromeActive": true,
+        "viewerChromeOk": true,
+        "resolvedTheme": "light"
+      },
+      {
+        "width": 2048,
+        "height": 1320,
+        "theme": "light",
+        "innerWidth": 2048,
+        "innerHeight": 1320,
+        "scrollWidth": 2048,
+        "scrollHeight": 1320,
+        "overflowX": false,
+        "overflowY": false,
+        "verticalScrollAccepted": false,
+        "overflowDisposition": "contained",
+        "readerLayout": "adaptive",
+        "readerOverflow": null,
+        "readerFit": "width-first",
+        "diagramType": "sequence",
+        "qualityProfile": "showcase",
+        "primaryLabelCollisions": [
+          {
+            "role": "sequence-segment",
+            "owner": "2",
+            "label": "Phase 3: Guard & Fail-Safe (Unauthorized SA / Missing Token)",
+            "collisions": [
+              {
+                "line": 1,
+                "coordinateUnit": "svg",
+                "rect": {
+                  "left": 62,
+                  "top": 541.86,
+                  "right": 385.8,
+                  "bottom": 553.49
+                },
+                "kind": "spill",
+                "competitor": "own-label-mask",
+                "box": {
+                  "left": 56,
+                  "top": 538,
+                  "right": 382,
+                  "bottom": 556
+                },
+                "spill": {
+                  "left": 0,
+                  "top": 0,
+                  "right": 3.8,
+                  "bottom": 0
+                }
+              }
+            ]
+          }
+        ],
+        "primaryLabelCheckStatus": "checked",
+        "ok": true,
+        "readerWidth": 1271,
+        "diagramWidth": 1221,
+        "pageComposition": {
+          "bodyPaddingPx": 64,
+          "headerPx": 135,
+          "diagramChromePx": 94,
+          "svgPx": 1015,
+          "cardsPx": 0,
+          "viewBoxHeight": 843
+        },
+        "viewBoxWidth": 1014,
+        "minimumProjectedNodeTextPx": 7,
+        "minimumProjectedNonEdgeTextPx": 8,
+        "minimumProjectedEdgeTextPx": 7,
+        "minimumProjectedNodeText": "In-cluster call ไปhttps://kubernetes.default.svc(ไม่ต้องเปิด :6443ออกนอกคลัสเตอร์)",
+        "minimumProjectedNodeTextDetail": "edge",
+        "minimumProjectedNodeTextOwner": {
+          "kind": "edge",
+          "id": "k3_tokenreview",
+          "from": "vault_k8s",
+          "to": "k8s_api"
+        },
+        "minimumRequiredNodeTextPx": 6,
+        "readabilityOk": false,
+        "hasLegend": true,
+        "hasNavigationDock": true,
+        "legendDockIntersectionArea": 0,
+        "dockStageIntersectionArea": 0,
+        "dockStageGap": 10,
+        "requiredDockStageGap": 10,
+        "viewerChromeStageOk": true,
+        "viewerChromeReserve": 44,
+        "viewerChromeActive": true,
+        "viewerChromeOk": true,
+        "resolvedTheme": "light"
+      },
+      {
+        "width": 1440,
+        "height": 900,
+        "theme": "dark",
+        "innerWidth": 1440,
+        "innerHeight": 900,
+        "scrollWidth": 1440,
+        "scrollHeight": 1328,
+        "overflowX": false,
+        "overflowY": true,
+        "verticalScrollAccepted": true,
+        "overflowDisposition": "readable-vertical-scroll",
+        "readerLayout": "adaptive",
+        "readerOverflow": "authored",
+        "readerFit": "width-first",
+        "diagramType": "sequence",
+        "qualityProfile": "showcase",
+        "primaryLabelCollisions": [
+          {
+            "role": "sequence-segment",
+            "owner": "2",
+            "label": "Phase 3: Guard & Fail-Safe (Unauthorized SA / Missing Token)",
+            "collisions": [
+              {
+                "line": 1,
+                "coordinateUnit": "svg",
+                "rect": {
+                  "left": 62,
+                  "top": 541.96,
+                  "right": 385.82,
+                  "bottom": 554.01
+                },
+                "kind": "spill",
+                "competitor": "own-label-mask",
+                "box": {
+                  "left": 56,
+                  "top": 538,
+                  "right": 382,
+                  "bottom": 556
+                },
+                "spill": {
+                  "left": 0,
+                  "top": 0,
+                  "right": 3.82,
+                  "bottom": 0
+                }
+              }
+            ]
+          }
+        ],
+        "primaryLabelCheckStatus": "checked",
+        "ok": true,
+        "readerWidth": 1376,
+        "diagramWidth": 1346,
+        "pageComposition": {
+          "bodyPaddingPx": 12,
+          "headerPx": 119,
+          "diagramChromePx": 78,
+          "svgPx": 1119,
+          "cardsPx": 0,
+          "viewBoxHeight": 843
+        },
+        "viewBoxWidth": 1014,
+        "minimumProjectedNodeTextPx": 7,
+        "minimumProjectedNonEdgeTextPx": 8,
+        "minimumProjectedEdgeTextPx": 7,
+        "minimumProjectedNodeText": "In-cluster call ไปhttps://kubernetes.default.svc(ไม่ต้องเปิด :6443ออกนอกคลัสเตอร์)",
+        "minimumProjectedNodeTextDetail": "edge",
+        "minimumProjectedNodeTextOwner": {
+          "kind": "edge",
+          "id": "k3_tokenreview",
+          "from": "vault_k8s",
+          "to": "k8s_api"
+        },
+        "minimumRequiredNodeTextPx": 6,
+        "readabilityOk": false,
+        "hasLegend": true,
+        "hasNavigationDock": true,
+        "legendDockIntersectionArea": 0,
+        "dockStageIntersectionArea": 0,
+        "dockStageGap": 10,
+        "requiredDockStageGap": 10,
+        "viewerChromeStageOk": true,
+        "viewerChromeReserve": 54,
+        "viewerChromeActive": true,
+        "viewerChromeOk": true,
+        "resolvedTheme": "dark"
+      },
+      {
+        "width": 2048,
+        "height": 1320,
+        "theme": "dark",
+        "innerWidth": 2048,
+        "innerHeight": 1320,
+        "scrollWidth": 2048,
+        "scrollHeight": 1320,
+        "overflowX": false,
+        "overflowY": false,
+        "verticalScrollAccepted": false,
+        "overflowDisposition": "contained",
+        "readerLayout": "adaptive",
+        "readerOverflow": null,
+        "readerFit": "width-first",
+        "diagramType": "sequence",
+        "qualityProfile": "showcase",
+        "primaryLabelCollisions": [
+          {
+            "role": "sequence-segment",
+            "owner": "2",
+            "label": "Phase 3: Guard & Fail-Safe (Unauthorized SA / Missing Token)",
+            "collisions": [
+              {
+                "line": 1,
+                "coordinateUnit": "svg",
+                "rect": {
+                  "left": 62,
+                  "top": 541.86,
+                  "right": 385.8,
+                  "bottom": 553.49
+                },
+                "kind": "spill",
+                "competitor": "own-label-mask",
+                "box": {
+                  "left": 56,
+                  "top": 538,
+                  "right": 382,
+                  "bottom": 556
+                },
+                "spill": {
+                  "left": 0,
+                  "top": 0,
+                  "right": 3.8,
+                  "bottom": 0
+                }
+              }
+            ]
+          }
+        ],
+        "primaryLabelCheckStatus": "checked",
+        "ok": true,
+        "readerWidth": 1271,
+        "diagramWidth": 1221,
+        "pageComposition": {
+          "bodyPaddingPx": 64,
+          "headerPx": 135,
+          "diagramChromePx": 94,
+          "svgPx": 1015,
+          "cardsPx": 0,
+          "viewBoxHeight": 843
+        },
+        "viewBoxWidth": 1014,
+        "minimumProjectedNodeTextPx": 7,
+        "minimumProjectedNonEdgeTextPx": 8,
+        "minimumProjectedEdgeTextPx": 7,
+        "minimumProjectedNodeText": "In-cluster call ไปhttps://kubernetes.default.svc(ไม่ต้องเปิด :6443ออกนอกคลัสเตอร์)",
+        "minimumProjectedNodeTextDetail": "edge",
+        "minimumProjectedNodeTextOwner": {
+          "kind": "edge",
+          "id": "k3_tokenreview",
+          "from": "vault_k8s",
+          "to": "k8s_api"
+        },
+        "minimumRequiredNodeTextPx": 6,
+        "readabilityOk": false,
+        "hasLegend": true,
+        "hasNavigationDock": true,
+        "legendDockIntersectionArea": 0,
+        "dockStageIntersectionArea": 0,
+        "dockStageGap": 10,
+        "requiredDockStageGap": 10,
+        "viewerChromeStageOk": true,
+        "viewerChromeReserve": 44,
+        "viewerChromeActive": true,
+        "viewerChromeOk": true,
+        "resolvedTheme": "dark"
+      }
+    ]
+  },
+  "viewerChrome": {
+    "status": "pass",
+    "viewports": [
+      {
+        "width": 1440,
+        "height": 900,
+        "theme": "light",
+        "innerWidth": 1440,
+        "innerHeight": 900,
+        "scrollWidth": 1440,
+        "scrollHeight": 1328,
+        "overflowX": false,
+        "overflowY": true,
+        "verticalScrollAccepted": true,
+        "overflowDisposition": "readable-vertical-scroll",
+        "readerLayout": "adaptive",
+        "readerOverflow": "authored",
+        "readerFit": "width-first",
+        "diagramType": "sequence",
+        "qualityProfile": "showcase",
+        "primaryLabelCollisions": [
+          {
+            "role": "sequence-segment",
+            "owner": "2",
+            "label": "Phase 3: Guard & Fail-Safe (Unauthorized SA / Missing Token)",
+            "collisions": [
+              {
+                "line": 1,
+                "coordinateUnit": "svg",
+                "rect": {
+                  "left": 62,
+                  "top": 541.96,
+                  "right": 385.82,
+                  "bottom": 554.01
+                },
+                "kind": "spill",
+                "competitor": "own-label-mask",
+                "box": {
+                  "left": 56,
+                  "top": 538,
+                  "right": 382,
+                  "bottom": 556
+                },
+                "spill": {
+                  "left": 0,
+                  "top": 0,
+                  "right": 3.82,
+                  "bottom": 0
+                }
+              }
+            ]
+          }
+        ],
+        "primaryLabelCheckStatus": "checked",
+        "ok": true,
+        "readerWidth": 1376,
+        "diagramWidth": 1346,
+        "pageComposition": {
+          "bodyPaddingPx": 12,
+          "headerPx": 119,
+          "diagramChromePx": 78,
+          "svgPx": 1119,
+          "cardsPx": 0,
+          "viewBoxHeight": 843
+        },
+        "viewBoxWidth": 1014,
+        "minimumProjectedNodeTextPx": 7,
+        "minimumProjectedNonEdgeTextPx": 8,
+        "minimumProjectedEdgeTextPx": 7,
+        "minimumProjectedNodeText": "In-cluster call ไปhttps://kubernetes.default.svc(ไม่ต้องเปิด :6443ออกนอกคลัสเตอร์)",
+        "minimumProjectedNodeTextDetail": "edge",
+        "minimumProjectedNodeTextOwner": {
+          "kind": "edge",
+          "id": "k3_tokenreview",
+          "from": "vault_k8s",
+          "to": "k8s_api"
+        },
+        "minimumRequiredNodeTextPx": 6,
+        "readabilityOk": false,
+        "hasLegend": true,
+        "hasNavigationDock": true,
+        "legendDockIntersectionArea": 0,
+        "dockStageIntersectionArea": 0,
+        "dockStageGap": 10,
+        "requiredDockStageGap": 10,
+        "viewerChromeStageOk": true,
+        "viewerChromeReserve": 54,
+        "viewerChromeActive": true,
+        "viewerChromeOk": true,
+        "resolvedTheme": "light"
+      },
+      {
+        "width": 1600,
+        "height": 1000,
+        "theme": "light",
+        "innerWidth": 1600,
+        "innerHeight": 1000,
+        "scrollWidth": 1600,
+        "scrollHeight": 1142,
+        "overflowX": false,
+        "overflowY": true,
+        "verticalScrollAccepted": true,
+        "overflowDisposition": "readable-vertical-scroll",
+        "readerLayout": "adaptive",
+        "readerOverflow": "authored",
+        "readerFit": "width-first",
+        "diagramType": "sequence",
+        "qualityProfile": "showcase",
+        "primaryLabelCollisions": [
+          {
+            "role": "sequence-segment",
+            "owner": "2",
+            "label": "Phase 3: Guard & Fail-Safe (Unauthorized SA / Missing Token)",
+            "collisions": [
+              {
+                "line": 1,
+                "coordinateUnit": "svg",
+                "rect": {
+                  "left": 62,
+                  "top": 541.45,
+                  "right": 385.8,
+                  "bottom": 553.86
+                },
+                "kind": "spill",
+                "competitor": "own-label-mask",
+                "box": {
+                  "left": 56,
+                  "top": 538,
+                  "right": 382,
+                  "bottom": 556
+                },
+                "spill": {
+                  "left": 0,
+                  "top": 0,
+                  "right": 3.8,
+                  "bottom": 0
+                }
+              }
+            ]
+          }
+        ],
+        "primaryLabelCheckStatus": "checked",
+        "ok": true,
+        "readerWidth": 1536,
+        "diagramWidth": 1062,
+        "pageComposition": {
+          "bodyPaddingPx": 64,
+          "headerPx": 111,
+          "diagramChromePx": 84,
+          "svgPx": 883,
+          "cardsPx": 0,
+          "viewBoxHeight": 843
+        },
+        "viewBoxWidth": 1014,
+        "minimumProjectedNodeTextPx": 7,
+        "minimumProjectedNonEdgeTextPx": 8,
+        "minimumProjectedEdgeTextPx": 7,
+        "minimumProjectedNodeText": "In-cluster call ไปhttps://kubernetes.default.svc(ไม่ต้องเปิด :6443ออกนอกคลัสเตอร์)",
+        "minimumProjectedNodeTextDetail": "edge",
+        "minimumProjectedNodeTextOwner": {
+          "kind": "edge",
+          "id": "k3_tokenreview",
+          "from": "vault_k8s",
+          "to": "k8s_api"
+        },
+        "minimumRequiredNodeTextPx": 6,
+        "readabilityOk": false,
+        "hasLegend": true,
+        "hasNavigationDock": true,
+        "legendDockIntersectionArea": 0,
+        "dockStageIntersectionArea": 0,
+        "dockStageGap": 10,
+        "requiredDockStageGap": 10,
+        "viewerChromeStageOk": true,
+        "viewerChromeReserve": 54,
+        "viewerChromeActive": true,
+        "viewerChromeOk": true,
+        "resolvedTheme": "light"
+      },
+      {
+        "width": 1920,
+        "height": 1080,
+        "theme": "light",
+        "innerWidth": 1920,
+        "innerHeight": 1080,
+        "scrollWidth": 1920,
+        "scrollHeight": 1227,
+        "overflowX": false,
+        "overflowY": true,
+        "verticalScrollAccepted": true,
+        "overflowDisposition": "readable-vertical-scroll",
+        "readerLayout": "adaptive",
+        "readerOverflow": "authored",
+        "readerFit": "width-first",
+        "diagramType": "sequence",
+        "qualityProfile": "showcase",
+        "primaryLabelCollisions": [
+          {
+            "role": "sequence-segment",
+            "owner": "2",
+            "label": "Phase 3: Guard & Fail-Safe (Unauthorized SA / Missing Token)",
+            "collisions": [
+              {
+                "line": 1,
+                "coordinateUnit": "svg",
+                "rect": {
+                  "left": 62,
+                  "top": 541.42,
+                  "right": 385.97,
+                  "bottom": 553.61
+                },
+                "kind": "spill",
+                "competitor": "own-label-mask",
+                "box": {
+                  "left": 56,
+                  "top": 538,
+                  "right": 382,
+                  "bottom": 556
+                },
+                "spill": {
+                  "left": 0,
+                  "top": 0,
+                  "right": 3.97,
+                  "bottom": 0
+                }
+              }
+            ]
+          }
+        ],
+        "primaryLabelCheckStatus": "checked",
+        "ok": true,
+        "readerWidth": 1856,
+        "diagramWidth": 1164,
+        "pageComposition": {
+          "bodyPaddingPx": 64,
+          "headerPx": 111,
+          "diagramChromePx": 84,
+          "svgPx": 968,
+          "cardsPx": 0,
+          "viewBoxHeight": 843
+        },
+        "viewBoxWidth": 1014,
+        "minimumProjectedNodeTextPx": 7,
+        "minimumProjectedNonEdgeTextPx": 8,
+        "minimumProjectedEdgeTextPx": 7,
+        "minimumProjectedNodeText": "In-cluster call ไปhttps://kubernetes.default.svc(ไม่ต้องเปิด :6443ออกนอกคลัสเตอร์)",
+        "minimumProjectedNodeTextDetail": "edge",
+        "minimumProjectedNodeTextOwner": {
+          "kind": "edge",
+          "id": "k3_tokenreview",
+          "from": "vault_k8s",
+          "to": "k8s_api"
+        },
+        "minimumRequiredNodeTextPx": 6,
+        "readabilityOk": false,
+        "hasLegend": true,
+        "hasNavigationDock": true,
+        "legendDockIntersectionArea": 0,
+        "dockStageIntersectionArea": 0,
+        "dockStageGap": 10,
+        "requiredDockStageGap": 10,
+        "viewerChromeStageOk": true,
+        "viewerChromeReserve": 54,
+        "viewerChromeActive": true,
+        "viewerChromeOk": true,
+        "resolvedTheme": "light"
+      },
+      {
+        "width": 2048,
+        "height": 1320,
+        "theme": "light",
+        "innerWidth": 2048,
+        "innerHeight": 1320,
+        "scrollWidth": 2048,
+        "scrollHeight": 1320,
+        "overflowX": false,
+        "overflowY": false,
+        "verticalScrollAccepted": false,
+        "overflowDisposition": "contained",
+        "readerLayout": "adaptive",
+        "readerOverflow": null,
+        "readerFit": "width-first",
+        "diagramType": "sequence",
+        "qualityProfile": "showcase",
+        "primaryLabelCollisions": [
+          {
+            "role": "sequence-segment",
+            "owner": "2",
+            "label": "Phase 3: Guard & Fail-Safe (Unauthorized SA / Missing Token)",
+            "collisions": [
+              {
+                "line": 1,
+                "coordinateUnit": "svg",
+                "rect": {
+                  "left": 62,
+                  "top": 541.86,
+                  "right": 385.8,
+                  "bottom": 553.49
+                },
+                "kind": "spill",
+                "competitor": "own-label-mask",
+                "box": {
+                  "left": 56,
+                  "top": 538,
+                  "right": 382,
+                  "bottom": 556
+                },
+                "spill": {
+                  "left": 0,
+                  "top": 0,
+                  "right": 3.8,
+                  "bottom": 0
+                }
+              }
+            ]
+          }
+        ],
+        "primaryLabelCheckStatus": "checked",
+        "ok": true,
+        "readerWidth": 1271,
+        "diagramWidth": 1221,
+        "pageComposition": {
+          "bodyPaddingPx": 64,
+          "headerPx": 135,
+          "diagramChromePx": 94,
+          "svgPx": 1015,
+          "cardsPx": 0,
+          "viewBoxHeight": 843
+        },
+        "viewBoxWidth": 1014,
+        "minimumProjectedNodeTextPx": 7,
+        "minimumProjectedNonEdgeTextPx": 8,
+        "minimumProjectedEdgeTextPx": 7,
+        "minimumProjectedNodeText": "In-cluster call ไปhttps://kubernetes.default.svc(ไม่ต้องเปิด :6443ออกนอกคลัสเตอร์)",
+        "minimumProjectedNodeTextDetail": "edge",
+        "minimumProjectedNodeTextOwner": {
+          "kind": "edge",
+          "id": "k3_tokenreview",
+          "from": "vault_k8s",
+          "to": "k8s_api"
+        },
+        "minimumRequiredNodeTextPx": 6,
+        "readabilityOk": false,
+        "hasLegend": true,
+        "hasNavigationDock": true,
+        "legendDockIntersectionArea": 0,
+        "dockStageIntersectionArea": 0,
+        "dockStageGap": 10,
+        "requiredDockStageGap": 10,
+        "viewerChromeStageOk": true,
+        "viewerChromeReserve": 44,
+        "viewerChromeActive": true,
+        "viewerChromeOk": true,
+        "resolvedTheme": "light"
+      }
+    ]
+  },
+  "captures": {
+    "status": "not-requested",
+    "screenshots": [],
+    "contactSheet": null
+  },
+  "sidecars": {
+    "receipt": "auth-k8s-sa-flow.browser-check.json",
+    "files": []
+  }
+}

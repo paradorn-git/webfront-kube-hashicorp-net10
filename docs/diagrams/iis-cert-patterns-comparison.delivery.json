@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "e65753cd-6709-44e3-b7ed-6b5359b807f8",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\iis-cert-patterns-comparison.json",
+  "output": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\iis-cert-patterns-comparison.html",
+  "specification": {
+    "sha256": "ea386fa57cd05dbbb50e683292c9c56727d0e17020587959d4b6b7eb30c68155",
+    "bytes": 8070
+  },
+  "artifact": {
+    "sha256": "e57a0e87b9709af9fae25d805d01565bf38781b11ef1a17db2dbbd0cf1fe3c03",
+    "bytes": 1257843
+  }
+}

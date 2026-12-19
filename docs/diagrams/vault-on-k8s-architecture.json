@@ -1,0 +1,294 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "สถาปัตยกรรม HashiCorp Vault on Kubernetes + Dual-Auth (IIS auth/cert & K8s auth/kubernetes)",
+    "locale": "th",
+    "output": "docs/diagrams/vault-on-k8s-architecture.html",
+    "quality_profile": "showcase"
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "root_ca",
+      "type": "security",
+      "icon": "lock",
+      "label": "Local Root CA",
+      "sublabel": "CA เดียวคุมทั้ง K8s + IIS",
+      "detail": "เซ็น Vault Server Cert (SAN: localhost, 127.0.0.1, vault.vault.svc, vault.vault.svc.cluster.local) และ Client Cert รายแอปสำหรับ IIS (1 App = 1 Cert)"
+    },
+    {
+      "id": "iis_prereq",
+      "type": "security",
+      "icon": "key",
+      "label": "IIS Cert & NTFS ACL",
+      "sublabel": "1 App = 1 Client Cert",
+      "detail": "สิ่งที่ต้องเตรียมบน IIS: ติดตั้ง Root CA ลง LocalMachine\\Root, ออก Client Cert CN=<app>.iis.local (PFX หรือ LocalMachine\\My), กำหนดสิทธิ์ Read เฉพาะ IIS AppPool\\<Pool> หรือ Vault Agent Service, ตั้ง AppPool No Managed Code + AspNetCoreModuleV2",
+      "href": "auth-cert-iis-flow.html"
+    },
+    {
+      "id": "vault_agent_win",
+      "type": "backend",
+      "icon": "sync",
+      "label": "Vault Agent (IIS)",
+      "sublabel": "vault.exe 1.21.4 รายแอป",
+      "detail": "รันเป็น Windows Service / Scheduled Task แยกต่อแอป ถือ Client Cert ไป Authen ผ่าน auth/cert และ render appsettings.vault.json + auto-renew token",
+      "href": "auth-cert-iis-flow.html"
+    },
+    {
+      "id": "iis_app_agent",
+      "type": "frontend",
+      "icon": "server",
+      "label": "IIS App (Mode 1 Agent)",
+      "sublabel": ".NET 10 :8085",
+      "detail": "โหลด appsettings.vault.json ผ่าน IConfiguration (reloadOnChange: true) ไม่ยิง Vault API เอง และไม่ถือ Private Key ของ Client Cert",
+      "href": "auth-cert-iis-flow.html"
+    },
+    {
+      "id": "iis_app_direct",
+      "type": "frontend",
+      "icon": "server",
+      "label": "IIS App (Mode 2 Direct)",
+      "sublabel": ".NET 10 mTLS :8086",
+      "detail": "ใช้ native HttpClient (SocketsHttpHandler + CustomRootTrust CA Pinning) ส่ง Client Cert จาก PFX หรือ LocalMachine\\My เรียก /v1/auth/cert/login โดยตรง",
+      "href": "auth-cert-iis-flow.html"
+    },
+    {
+      "id": "appsettings_fallback",
+      "type": "database",
+      "icon": "doc",
+      "label": "appsettings.json",
+      "sublabel": "ค่าว่าง \"\" Fail-Safe",
+      "detail": "Baseline config ค่าว่าง เมื่อ Vault Agent หยุดทำงาน, Cert ไม่ได้รับอนุญาต (403) หรือ Vault Sealed แอปจะ Fallback ทันทีโดยไม่ crash"
+    },
+    {
+      "id": "vault_svc",
+      "type": "cloud",
+      "icon": "gateway",
+      "label": "Vault K8s Service",
+      "sublabel": "NodePort 30820 / ClusterIP",
+      "detail": "เปิด HTTPS :8200 ภายในคลัสเตอร์ผ่าน vault.vault.svc.cluster.local:8200 และ Map NodePort 30820 -> Host :8200 (TLS Passthrough) ให้ IIS ภายนอกเรียกได้โดยไม่ต้องเปิด K8s API :6443"
+    },
+    {
+      "id": "vault_server",
+      "type": "security",
+      "icon": "security",
+      "label": "Vault 1.21.4 Pod",
+      "sublabel": "StatefulSet (vault-0)",
+      "detail": "HashiCorp Vault 1.21.4 รันใน Namespace vault ใช้ TLS Secret จาก Root CA เปิด Dual-Auth: auth/cert (ตรวจ CA + allowed_common_names) และ auth/kubernetes (ตรวจ SA JWT + TokenReview)",
+      "href": "vault-on-k8s-lifecycle.html"
+    },
+    {
+      "id": "vault_storage",
+      "type": "database",
+      "icon": "database",
+      "label": "Vault PVC + KV v2",
+      "sublabel": "Raft/File Persist + Policy",
+      "detail": "เก็บข้อมูล Vault ถาวรบน PersistentVolumeClaim และแชร์ KV v2 secret/data/<app> + Policy webfront-net10-read ร่วมกันทั้ง IIS และ K8s"
+    },
+    {
+      "id": "k8s_api",
+      "type": "security",
+      "icon": "lock",
+      "label": "K8s API Server :6443",
+      "sublabel": "Private (TokenReview)",
+      "detail": "รับคำขอ TokenReview จาก Vault Pod ภายในคลัสเตอร์ผ่าน https://kubernetes.default.svc (ใช้ SA vault-auth + ClusterRole system:auth-delegator) ห้ามเปิดออกสู่ IIS ภายนอก"
+    },
+    {
+      "id": "k8s_direct_sa",
+      "type": "backend",
+      "icon": "server",
+      "label": "K8s Pod (Direct SA)",
+      "sublabel": "webfront-net10-sa :30085",
+      "detail": "อ่าน Projected SA JWT จาก /var/run/secrets/kubernetes.io/serviceaccount/token แลก Vault Token ผ่าน auth/kubernetes แล้วอ่าน KV v2",
+      "href": "auth-k8s-sa-flow.html"
+    },
+    {
+      "id": "k8s_agent_pod",
+      "type": "backend",
+      "icon": "sync",
+      "label": "K8s Pod (Agent Sidecar)",
+      "sublabel": "Init+Sidecar+App :30086",
+      "detail": "ใช้ Vault Agent Init & Sidecar Authen ด้วย webfront-net10-sa แล้ว render /vault/secrets/appsettings.vault.json ใน emptyDir ให้ .NET 10 อ่าน",
+      "href": "auth-k8s-sa-flow.html"
+    },
+    {
+      "id": "k8s_unauth_sa",
+      "type": "security",
+      "icon": "failure",
+      "label": "K8s Pod (Unauth SA)",
+      "sublabel": "unauthorized-sa :30087",
+      "detail": "Negative Test Pod ใช้ SA ที่ไม่ตรง bound_service_account_names ถูก Vault ปฏิเสธ HTTP 403 และ Fallback เป็นค่าว่าง \"\"",
+      "href": "auth-k8s-sa-flow.html"
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Windows Host + IIS (External Non-K8s)",
+      "wraps": [
+        "iis_prereq",
+        "vault_agent_win",
+        "iis_app_agent",
+        "iis_app_direct",
+        "appsettings_fallback"
+      ]
+    },
+    {
+      "kind": "security-group",
+      "label": "K8s Namespace: vault (HashiCorp Vault on K8s)",
+      "wraps": [
+        "vault_svc",
+        "vault_server",
+        "vault_storage",
+        "k8s_api"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "K8s Namespace: webfront (App Workloads)",
+      "wraps": [
+        "k8s_direct_sa",
+        "k8s_agent_pod",
+        "k8s_unauth_sa"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "ca_sign_iis",
+      "from": "root_ca",
+      "to": "iis_prereq",
+      "label": "เซ็น Client Cert",
+      "variant": "security"
+    },
+    {
+      "id": "ca_sign_vault",
+      "from": "root_ca",
+      "to": "vault_server",
+      "label": "เซ็น Server TLS + Trust",
+      "variant": "security"
+    },
+    {
+      "id": "cert_to_agent",
+      "from": "iis_prereq",
+      "to": "vault_agent_win",
+      "label": "Client Cert + ACL",
+      "variant": "security"
+    },
+    {
+      "id": "cert_to_direct",
+      "from": "iis_prereq",
+      "to": "iis_app_direct",
+      "label": "PFX / LocalMachine\\My",
+      "variant": "security"
+    },
+    {
+      "id": "agent_render_app",
+      "from": "vault_agent_win",
+      "to": "iis_app_agent",
+      "label": "render appsettings.vault.json",
+      "variant": "emphasis"
+    },
+    {
+      "id": "agent_fallback",
+      "from": "appsettings_fallback",
+      "to": "iis_app_agent",
+      "label": "Fallback \"\"",
+      "variant": "dashed"
+    },
+    {
+      "id": "direct_fallback",
+      "from": "appsettings_fallback",
+      "to": "iis_app_direct",
+      "label": "Fallback \"\" (400/403)",
+      "variant": "dashed"
+    },
+    {
+      "id": "agent_call_vault",
+      "from": "vault_agent_win",
+      "to": "vault_svc",
+      "label": "mTLS auth/cert :8200",
+      "variant": "emphasis"
+    },
+    {
+      "id": "direct_call_vault",
+      "from": "iis_app_direct",
+      "to": "vault_svc",
+      "label": "mTLS auth/cert :8200",
+      "variant": "security"
+    },
+    {
+      "id": "svc_to_vault",
+      "from": "vault_svc",
+      "to": "vault_server",
+      "label": "TLS Passthrough :8200",
+      "variant": "emphasis"
+    },
+    {
+      "id": "vault_to_storage",
+      "from": "vault_server",
+      "to": "vault_storage",
+      "label": "KV v2 + Policy Read",
+      "variant": "emphasis"
+    },
+    {
+      "id": "vault_tokenreview",
+      "from": "vault_server",
+      "to": "k8s_api",
+      "label": "TokenReview (Internal)",
+      "variant": "security"
+    },
+    {
+      "id": "k8s_direct_call",
+      "from": "k8s_direct_sa",
+      "to": "vault_svc",
+      "label": "SA JWT auth/kubernetes",
+      "variant": "emphasis"
+    },
+    {
+      "id": "k8s_agent_call",
+      "from": "k8s_agent_pod",
+      "to": "vault_svc",
+      "label": "Sidecar auth/kubernetes",
+      "variant": "emphasis"
+    },
+    {
+      "id": "k8s_unauth_call",
+      "from": "k8s_unauth_sa",
+      "to": "vault_svc",
+      "label": "Unauth SA -> HTTP 403",
+      "variant": "security"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "สิ่งที่ต้อง Prepare & Condition บน IIS (auth/cert)",
+      "items": [
+        "1 Root CA / 1 App = 1 Client Cert (CN=<app>.iis.local) และติดตั้ง Root CA ใน LocalMachine\\Root (หรือ Pin ด้วย CustomRootTrust)",
+        "Mode 1 (Vault Agent): แยก config/service รายแอป + ACL อ่าน appsettings.vault.json เฉพาะ AppPool ของแอปนั้น (App ไม่ต้องถือ Cert)",
+        "Mode 2 (Direct mTLS): AppPool ต้องมีสิทธิ์ Read Private Key (PFX หรือ LocalMachine\\My) และ Host IIS ต้องเข้า HTTPS :8200 ของ Vault ได้เท่านั้น (ห้ามเปิด K8s API :6443)"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "สิ่งที่ต้อง Prepare & Condition บน Kubernetes (auth/kubernetes)",
+      "items": [
+        "Namespace vault: StatefulSet Vault 1.21.4 + PVC ถาวร + TLS Secret (SAN มี vault.vault.svc.cluster.local & localhost) + NodePort 30820->8200",
+        "RBAC: ServiceAccount vault-auth + ClusterRoleBinding system:auth-delegator เพื่อให้ Vault เรียก TokenReview ภายในคลัสเตอร์ได้",
+        "Isolation รายแอป: 1 App = 1 ServiceAccount + 1 Vault Role (ผูก bound_service_account_names & namespaces) + 1 Least-Privilege Policy"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Guard & Fail-Safe Outcome",
+      "items": [
+        "Unauthorized Cert (CN ไม่ตรง) / ไม่มี Cert -> HTTP 400/403; Unauthorized SA -> HTTP 403; Vault Sealed -> HTTP 503",
+        "ทุกโหมดทั้ง IIS และ K8s ไม่ crash เมื่อ Authen ล้มเหลว แต่จะ Fallback ใช้ค่าว่าง \"\" จาก appsettings.json พร้อม Diagnostic Trace"
+      ]
+    }
+  ]
+}

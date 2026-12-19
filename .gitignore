@@ -458,3 +458,10 @@ src/**/appsettings.vault.json
 # IIS Publish Output
 out/
 
+# Local Agent / Skill Tooling (keep .agents/skills/task-governance/ tracked)
+.claude/
+.hermes/
+skills-lock.json
+.agents/skills/*
+!.agents/skills/task-governance/
+

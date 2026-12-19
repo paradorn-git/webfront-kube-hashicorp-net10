@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "architecture",
+  "quality": "showcase",
+  "specification": {
+    "path": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\iis-cert-patterns-comparison.json",
+    "sha256": "ea386fa57cd05dbbb50e683292c9c56727d0e17020587959d4b6b7eb30c68155",
+    "bytes": 8070
+  },
+  "artifact": {
+    "path": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\iis-cert-patterns-comparison.html",
+    "sha256": "e57a0e87b9709af9fae25d805d01565bf38781b11ef1a17db2dbbd0cf1fe3c03",
+    "bytes": 1257843
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\iis-cert-patterns-comparison.finalize.json",
+    "summaryReceipt": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\iis-cert-patterns-comparison.finalize-summary.json",
+    "browserCheckReceipt": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\iis-cert-patterns-comparison.browser-check.json"
+  },
+  "update": {
+    "status": "current",
+    "installedVersion": "3.4.0",
+    "availableVersion": "3.4.0",
+    "releaseNotes": null,
+    "checkedAt": "2026-12-19T01:52:00.365Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  },
+  "visualReview": "not-requested",
+  "durationMs": 4637,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  }
+}
