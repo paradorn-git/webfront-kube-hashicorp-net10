@@ -1,35 +1,288 @@
 @page
 @model IndexModel
 @{
+    ViewData["Title"] = "Hybrid Diagnostic Dashboard";
     var snapshot = Model.Snapshot;
+    var agentInfo = Model.EffectiveAgentFileInfo;
 }
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Webfront .NET 10 - HashiCorp Vault Integration</title>
-</head>
-<body>
-    <main>
-        <h1>Webfront .NET 10 — HashiCorp Vault POC</h1>
-        @if (snapshot is not null)
-        {
-            <dl>
-                <dt>Environment</dt>
-                <dd>@snapshot.EnvironmentName</dd>
-                <dt>Mode</dt>
-                <dd>@snapshot.Mode</dd>
-                <dt>Auth Status</dt>
-                <dd>@snapshot.AuthStatus</dd>
-                <dt>Baseline Secret (appsettings.json)</dt>
-                <dd>@(string.IsNullOrEmpty(snapshot.BaselineSecretMessage) ? "(empty)" : snapshot.BaselineSecretMessage)</dd>
-                <dt>Effective Secret</dt>
-                <dd>@(string.IsNullOrEmpty(snapshot.EffectiveSecretMessage) ? "(empty)" : snapshot.EffectiveSecretMessage)</dd>
-                <dt>Effective Source</dt>
-                <dd>@(string.IsNullOrEmpty(snapshot.EffectiveSecretSource) ? "(none)" : snapshot.EffectiveSecretSource)</dd>
+
+<div class="page-intro">
+    <div>
+        <h1>Webfront .NET 10 — Vault Hybrid Diagnostic Dashboard</h1>
+        <p class="page-lead">
+            Compare baseline <code>appsettings.json</code> against startup <code>IConfiguration</code> and execute live mTLS / Vault Agent diagnostics.
+        </p>
+    </div>
+    @if (snapshot is not null)
+    {
+        <span class="@IndexModel.GetStatusBadgeClass(snapshot.AuthStatus)" aria-label="Startup auth status">
+            @IndexModel.GetStatusLabel(snapshot.AuthStatus)
+        </span>
+    }
+</div>
+
+@if (snapshot is not null)
+{
+    var effectiveCardModifier = snapshot.AuthStatus switch
+    {
+        VaultAuthStatus.Pass => "comparison-card--effective-pass",
+        VaultAuthStatus.LocalDev => "comparison-card--effective-local",
+        _ => "comparison-card--effective-fail"
+    };
+
+    var effectiveBoxModifier = snapshot.AuthStatus switch
+    {
+        VaultAuthStatus.Pass when !string.IsNullOrEmpty(snapshot.EffectiveSecretMessage) => "secret-box--populated",
+        VaultAuthStatus.LocalDev when !string.IsNullOrEmpty(snapshot.EffectiveSecretMessage) => "secret-box--local",
+        _ => "secret-box--empty"
+    };
+
+    <section class="card" aria-labelledby="runtime-summary-heading">
+        <div class="card-header">
+            <div>
+                <h2 id="runtime-summary-heading" class="card-title">Startup Configuration &amp; Environment Summary</h2>
+                <p class="card-subtitle">Active runtime mode, certificate source, and startup Vault integration status</p>
+            </div>
+            <span class="@IndexModel.GetStatusBadgeClass(snapshot.AuthStatus)">@IndexModel.GetStatusLabel(snapshot.AuthStatus)</span>
+        </div>
+
+        <div class="summary-grid">
+            <div class="metric-tile">
+                <span class="metric-label">Environment</span>
+                <span class="metric-value">@snapshot.EnvironmentName</span>
+            </div>
+            <div class="metric-tile">
+                <span class="metric-label">Active Mode</span>
+                <span class="metric-value">@snapshot.Mode</span>
+            </div>
+            <div class="metric-tile">
+                <span class="metric-label">Cert Source</span>
+                <span class="metric-value">@snapshot.CertSource</span>
+            </div>
+            <div class="metric-tile">
+                <span class="metric-label">Vault Address</span>
+                <span class="metric-value mono">@snapshot.VaultAddress</span>
+            </div>
+            <div class="metric-tile">
+                <span class="metric-label">Auth Status</span>
+                <span class="metric-value">
+                    <span class="@IndexModel.GetStatusBadgeClass(snapshot.AuthStatus)">@IndexModel.GetStatusLabel(snapshot.AuthStatus)</span>
+                </span>
+            </div>
+            <div class="metric-tile">
+                <span class="metric-label">Direct Vault API Called</span>
+                <span class="metric-value">@(snapshot.DirectVaultApiCalled ? "Yes" : "No")</span>
+            </div>
+        </div>
+    </section>
+
+    <section aria-labelledby="secret-comparison-heading">
+        <h2 id="secret-comparison-heading" class="card-title" style="margin-block-end: 0.75rem;">
+            Baseline vs. Effective Secret Comparison
+        </h2>
+        <div class="comparison-grid">
+            <article class="comparison-card comparison-card--baseline">
+                <div class="card-header" style="margin-block-end: 0; padding-block-end: 0.5rem;">
+                    <div>
+                        <h3 class="card-title">Baseline (<code>appsettings.json</code>)</h3>
+                        <p class="card-subtitle">Committed non-secret empty baseline key</p>
+                    </div>
+                    <span class="status-pill status-pill--skipped">BASELINE</span>
+                </div>
+                <div class="secret-box @(string.IsNullOrEmpty(snapshot.BaselineSecretMessage) ? "secret-box--empty" : string.Empty)">
+                    @if (string.IsNullOrEmpty(snapshot.BaselineSecretMessage))
+                    {
+                        <span>"" (empty string)</span>
+                    }
+                    else
+                    {
+                        <span>@snapshot.BaselineSecretMessage</span>
+                    }
+                </div>
+                <p class="meta-line">
+                    <strong>Key:</strong> <code class="mono">AppSettings:VaultSecretMessage</code>
+                </p>
+            </article>
+
+            <article class="comparison-card @effectiveCardModifier">
+                <div class="card-header" style="margin-block-end: 0; padding-block-end: 0.5rem;">
+                    <div>
+                        <h3 class="card-title">Effective Value (<code>IConfiguration</code>)</h3>
+                        <p class="card-subtitle">Runtime value resolved by .NET configuration pipeline</p>
+                    </div>
+                    <span class="@IndexModel.GetStatusBadgeClass(snapshot.AuthStatus)">@IndexModel.GetStatusLabel(snapshot.AuthStatus)</span>
+                </div>
+                <div class="secret-box @effectiveBoxModifier">
+                    @if (string.IsNullOrEmpty(snapshot.EffectiveSecretMessage))
+                    {
+                        <span>"" (Fallback to appsettings.json)</span>
+                    }
+                    else
+                    {
+                        <span>@snapshot.EffectiveSecretMessage</span>
+                    }
+                </div>
+                <p class="meta-line">
+                    <strong>EffectiveSecretSource:</strong>
+                    <span class="mono">@(string.IsNullOrWhiteSpace(snapshot.EffectiveSecretSource) ? "(none — fallback to appsettings.json)" : snapshot.EffectiveSecretSource)</span>
+                </p>
+            </article>
+        </div>
+    </section>
+
+    <section class="card" aria-labelledby="live-controls-heading">
+        <div class="card-header">
+            <div>
+                <h2 id="live-controls-heading" class="card-title">Live Test Dashboard Controls</h2>
+                <p class="card-subtitle">Trigger real-time mTLS auth/cert tests or inspect Mode 1 Vault Agent rendered JSON (antiforgery protected)</p>
+            </div>
+        </div>
+
+        <div class="actions-grid">
+            <form method="post" asp-page-handler="TestDirectAuthorized" class="action-form">
+                <button type="submit" class="btn btn--primary">
+                    Test Direct mTLS (Authorized .pfx)
+                </button>
+            </form>
+
+            <form method="post" asp-page-handler="TestDirectUnauthorized" class="action-form">
+                <button type="submit" class="btn btn--danger">
+                    Test Direct mTLS (Unauthorized .pfx)
+                </button>
+            </form>
+
+            <form method="post" asp-page-handler="TestDirectNoCert" class="action-form">
+                <button type="submit" class="btn btn--secondary">
+                    Test Direct mTLS (No Client Cert)
+                </button>
+            </form>
+
+            <form method="post" asp-page-handler="TestDirectWindowsStore" class="action-form">
+                <button type="submit" class="btn btn--secondary">
+                    Test Direct mTLS (Windows Store)
+                </button>
+            </form>
+
+            <form method="post" asp-page-handler="InspectAgentFile" class="action-form">
+                <button type="submit" class="btn btn--secondary">
+                    Inspect Mode 1 Agent File (appsettings.vault.json)
+                </button>
+            </form>
+        </div>
+    </section>
+
+    @if (Model.LiveTestResult is { } liveResult)
+    {
+        var livePanelModifier = liveResult.Status == VaultAuthStatus.Pass
+            ? "live-result-panel--pass"
+            : "live-result-panel--fail";
+
+        <section class="card live-result-panel @livePanelModifier" aria-labelledby="live-result-heading">
+            <div class="card-header">
+                <div>
+                    <h2 id="live-result-heading" class="card-title">Live Test Result: @Model.LiveTestActionTitle</h2>
+                    <p class="card-subtitle">
+                        Mode: <strong>@liveResult.Mode</strong> &bull;
+                        Cert Source: <strong>@liveResult.CertSource</strong> &bull;
+                        Direct Vault API Called: <strong>@(liveResult.DirectVaultApiCalled ? "Yes" : "No")</strong>
+                    </p>
+                </div>
+                <span class="@IndexModel.GetStatusBadgeClass(liveResult.Status)">@IndexModel.GetStatusLabel(liveResult.Status)</span>
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(liveResult.ErrorSummary))
+            {
+                <div class="alert-banner" role="status">
+                    <strong>Diagnostic Summary:</strong> @liveResult.ErrorSummary
+                </div>
+            }
+
+            <div class="comparison-grid" style="margin-block-end: 1.25rem;">
+                <div class="comparison-card comparison-card--baseline">
+                    <h3 class="card-title">Baseline Fallback (<code>appsettings.json</code>)</h3>
+                    <div class="secret-box @(string.IsNullOrEmpty(snapshot.BaselineSecretMessage) ? "secret-box--empty" : string.Empty)">
+                        @(string.IsNullOrEmpty(snapshot.BaselineSecretMessage) ? "\"\" (empty string)" : snapshot.BaselineSecretMessage)
+                    </div>
+                </div>
+
+                <div class="comparison-card @(liveResult.Status == VaultAuthStatus.Pass ? "comparison-card--effective-pass" : "comparison-card--effective-fail")">
+                    <h3 class="card-title">Live Test Effective Value</h3>
+                    <div class="secret-box @(liveResult.Status == VaultAuthStatus.Pass && !string.IsNullOrEmpty(liveResult.SecretMessage) ? "secret-box--populated" : "secret-box--empty")">
+                        @if (string.IsNullOrEmpty(liveResult.SecretMessage))
+                        {
+                            <span>"" (Fallback to appsettings.json)</span>
+                        }
+                        else
+                        {
+                            <span>@liveResult.SecretMessage</span>
+                        }
+                    </div>
+                    <p class="meta-line">
+                        <strong>Secret Source:</strong>
+                        <span class="mono">@(string.IsNullOrWhiteSpace(liveResult.SecretSource) ? "(none — fallback)" : liveResult.SecretSource)</span>
+                    </p>
+                </div>
+            </div>
+
+            <h3 id="live-trace-heading" class="card-title" style="margin-block-end: 0.75rem;">Live Test Diagnostic Trace</h3>
+            <partial name="_TraceTable" model="@(new DiagnosticTraceTableViewModel("live-trace-heading", "Live Test Diagnostic Trace Steps", liveResult.Steps))" />
+        </section>
+    }
+
+    @if (agentInfo is not null)
+    {
+        <section class="card" aria-labelledby="agent-file-heading">
+            <div class="card-header">
+                <div>
+                    <h2 id="agent-file-heading" class="card-title">Mode 1 Vault Agent File Inspection (<code>appsettings.vault.json</code>)</h2>
+                    <p class="card-subtitle">Inspected directly on disk via <code>IVaultAgentFileInspector</code> without calling Vault API</p>
+                </div>
+                <span class="@(agentInfo.HasSecretMessage ? "status-pill status-pill--pass" : "status-pill status-pill--fail")">
+                    @(agentInfo.HasSecretMessage ? "VALID SECRET" : "MISSING / INVALID")
+                </span>
+            </div>
+
+            <dl class="kv-list">
+                <div class="kv-item">
+                    <dt>Resolved Path</dt>
+                    <dd class="mono">@(string.IsNullOrWhiteSpace(agentInfo.ResolvedPath) ? "(not configured)" : agentInfo.ResolvedPath)</dd>
+                </div>
+                <div class="kv-item">
+                    <dt>File Exists</dt>
+                    <dd>@(agentInfo.Exists ? "Yes" : "No")</dd>
+                </div>
+                <div class="kv-item">
+                    <dt>Last Modified (UTC)</dt>
+                    <dd class="mono">@(agentInfo.LastModifiedUtc?.ToString("yyyy-MM-dd HH:mm:ss 'UTC'") ?? "(n/a)")</dd>
+                </div>
+                <div class="kv-item">
+                    <dt>Valid JSON</dt>
+                    <dd>@(agentInfo.IsValidJson ? "Yes" : "No")</dd>
+                </div>
+                <div class="kv-item">
+                    <dt>Has Secret Message</dt>
+                    <dd>@(agentInfo.HasSecretMessage ? "Yes" : "No")</dd>
+                </div>
+                <div class="kv-item">
+                    <dt>Service Identity / Rendered By</dt>
+                    <dd class="mono">@(string.IsNullOrWhiteSpace(agentInfo.ServiceIdentity) ? "(n/a)" : agentInfo.ServiceIdentity) / @(string.IsNullOrWhiteSpace(agentInfo.RenderedBy) ? "(n/a)" : agentInfo.RenderedBy)</dd>
+                </div>
+                <div class="kv-item" style="grid-column: 1 / -1;">
+                    <dt>Inspection Detail</dt>
+                    <dd class="mono">@agentInfo.Detail</dd>
+                </div>
             </dl>
-        }
-    </main>
-</body>
-</html>
+        </section>
+    }
+
+    <section class="card" aria-labelledby="startup-trace-heading">
+        <div class="card-header">
+            <div>
+                <h2 id="startup-trace-heading" class="card-title">Startup Configuration Diagnostic Trace</h2>
+                <p class="card-subtitle">Captured during application startup in <code>StartupVaultDiagnosticStore</code></p>
+            </div>
+        </div>
+
+        <partial name="_TraceTable" model="@(new DiagnosticTraceTableViewModel("startup-trace-heading", "Startup Configuration Diagnostic Trace Steps", snapshot.StartupTraceSteps))" />
+    </section>
+}

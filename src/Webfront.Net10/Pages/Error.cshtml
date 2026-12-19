@@ -1,0 +1,26 @@
+@page
+@model ErrorModel
+@{
+    ViewData["Title"] = "Error";
+}
+
+<section class="card" aria-labelledby="error-heading">
+    <div class="card-header">
+        <div>
+            <h1 id="error-heading" class="card-title">An error occurred while processing your request</h1>
+            <p class="card-subtitle">The application handled an unexpected exception safely.</p>
+        </div>
+        <span class="status-pill status-pill--fail">ERROR</span>
+    </div>
+
+    @if (Model.ShowRequestId)
+    {
+        <p class="meta-line">
+            <strong>Request ID:</strong> <code class="mono">@Model.RequestId</code>
+        </p>
+    }
+
+    <p class="meta-line">
+        <a class="btn btn--primary" asp-page="/Index">Return to Diagnostic Dashboard</a>
+    </p>
+</section>
