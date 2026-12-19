@@ -1,3 +1,16 @@
+﻿<#
+.SYNOPSIS
+    Generates local PKI artifacts for Webfront-Net10 Mode 2 (Direct mTLS + Windows Certificate Store).
+
+.DESCRIPTION
+    Generates a dedicated Root CA, Vault server TLS certificate, and authorized/unauthorized
+    client certificates (plus transient PKCS#12 .pfx bundles used ONLY for one-time import into
+    the Windows Certificate Store, Cert:\LocalMachine\My).
+
+    The .NET 10 runtime reads client certificates exclusively from the Windows Certificate Store
+    by Subject CN (supporting seamless auto-rotation) or optional Thumbprint — with zero .pfx files
+    and zero PFX passwords at runtime.
+#>
 [CmdletBinding()]
 param(
     [switch]$Force,
@@ -311,8 +324,10 @@ else {
 
 Remove-Item -LiteralPath $rootCaSrl -Force -ErrorAction SilentlyContinue
 
-Write-Host "Verifying PKCS#12 (.pfx) bundles..."
+Write-Host "Verifying transient PKCS#12 (.pfx) import bundles..."
 Test-PfxFile -PfxPath $authPfx -Password $PfxPassword -ExpectedCommonName "webfront-net10.iis.local"
 Test-PfxFile -PfxPath $unauthPfx -Password $PfxPassword -ExpectedCommonName "unauthorized-service.iis.local"
 
 Write-Host "PKI generation and verification completed successfully under: $certsDir"
+Write-Host "Note: .pfx bundles are strictly transient artifacts for Windows Certificate Store import (Cert:\LocalMachine\My)."
+Write-Host "      The .NET 10 runtime reads exclusively from Windows Certificate Store (Subject CN or Thumbprint) with zero .pfx files or PFX passwords."

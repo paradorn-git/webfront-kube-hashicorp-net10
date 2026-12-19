@@ -1,27 +1,42 @@
+﻿<#
+.SYNOPSIS
+    Publishes and deploys Webfront.Net10 to Windows IIS for Mode 2 (Direct mTLS + Windows Certificate Store).
+
+.DESCRIPTION
+    Performs a framework-dependent publish (--no-self-contained) for AspNetCoreModuleV2 (inprocess),
+    writes appsettings.Production.json configured exclusively for Direct mTLS with Windows Certificate Store
+    (Subject CN auto-rotation lookup or optional Thumbprint) and Root CA pinning, configures the IIS AppPool
+    and Site, and applies least-privilege NTFS ACLs (never granting access to .pfx or private key files on disk).
+#>
 [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = "Medium")]
 param(
-    [string]$SiteName = "WebfrontNet10",
+    [string]$SiteName = "WebfrontNet10-DirectMtls",
 
-    [string]$AppPoolName = "WebfrontNet10Pool",
+    [string]$AppPoolName = "WebfrontNet10DirectPool",
 
     [ValidateRange(1, 65535)]
-    [int]$Port = 8085,
+    [int]$Port = 8086,
 
-    [string]$PublishPath = "C:\inetpub\wwwroot\WebfrontNet10",
+    [string]$PublishPath = "C:\inetpub\wwwroot\WebfrontNet10-DirectMtls",
 
     [string]$CertsPath = "",
 
-    [string]$VaultJsonDir = "",
+    [string]$CaCertPath = "",
 
-    [ValidateSet("VaultAgent", "DirectMtls")]
-    [string]$VaultMode = "VaultAgent",
+    [string]$VaultAddress = "https://localhost:8200",
 
-    [ValidateSet("File", "WindowsStore")]
-    [string]$CertSource = "File",
+    [ValidateSet("LocalMachine", "CurrentUser")]
+    [string]$CertStoreLocation = "LocalMachine",
+
+    [string]$CertStoreName = "My",
+
+    [string]$CertSubjectName = "webfront-net10.iis.local",
 
     [string]$CertThumbprint = "",
 
-    [string]$VaultAddress = "https://localhost:8200",
+    [string]$UnauthorizedCertSubjectName = "unauthorized-service.iis.local",
+
+    [string]$UnauthorizedCertThumbprint = "",
 
     [switch]$PublishOnly,
 
@@ -76,7 +91,7 @@ function Invoke-NativeCommand {
         $ErrorActionPreference = $prevEap
     }
 
-    $outputText = (@($output) | ForEach-Object { $_.ToString() }) -join [Environment]::NewLine
+    $outputText = (@($output) | ForEach-Object { "$_" }) -join [Environment]::NewLine
     if (-not $IgnoreExitCode -and $exitCode -ne 0) {
         throw "Command failed (exit code $exitCode): $FilePath $($Arguments -join ' ')`n$outputText"
     }
@@ -85,6 +100,73 @@ function Invoke-NativeCommand {
         ExitCode = $exitCode
         Output   = $outputText.Trim()
     }
+}
+
+function Normalize-Thumbprint {
+    param([string]$Value)
+
+    if ([string]::IsNullOrWhiteSpace($Value)) {
+        return ""
+    }
+
+    return (($Value -replace '[\s:\-\u200E\u200F]', '').ToUpperInvariant())
+}
+
+function Find-StoreCertificateInfo {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$StoreLocation,
+
+        [Parameter(Mandatory = $true)]
+        [string]$StoreName,
+
+        [Parameter(Mandatory = $true)]
+        [string]$SubjectName,
+
+        [string]$Thumbprint = ""
+    )
+
+    $storePath = "Cert:\$StoreLocation\$StoreName"
+    if (-not (Test-Path -LiteralPath $storePath)) {
+        return [pscustomobject]@{ Found = $false; Detail = "Store path not accessible: $storePath" }
+    }
+
+    $normalizedThumb = Normalize-Thumbprint -Value $Thumbprint
+    $targetCn = if ($SubjectName -match '^CN=(.+)$') { $Matches[1].Trim() } else { $SubjectName.Trim() }
+    $nowUtc = [DateTime]::UtcNow
+
+    $certs = @(Get-ChildItem -Path $storePath -ErrorAction SilentlyContinue)
+    if (-not [string]::IsNullOrEmpty($normalizedThumb)) {
+        $match = $certs | Where-Object { $_.Thumbprint -eq $normalizedThumb -and $_.HasPrivateKey } | Select-Object -First 1
+        if ($null -ne $match) {
+            return [pscustomobject]@{
+                Found      = $true
+                Thumbprint = $match.Thumbprint
+                Detail     = "Thumbprint=$($match.Thumbprint), Subject='$($match.Subject)', HasPrivateKey=True, NotAfterUtc=$($match.NotAfter.ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ssZ'))"
+            }
+        }
+        return [pscustomobject]@{ Found = $false; Detail = "No certificate with Thumbprint='$normalizedThumb' and HasPrivateKey=True in $storePath" }
+    }
+
+    $match = $certs |
+        Where-Object {
+            $_.HasPrivateKey -and
+            $_.GetNameInfo([System.Security.Cryptography.X509Certificates.X509NameType]::SimpleName, $false) -eq $targetCn -and
+            $_.NotBefore.ToUniversalTime() -le $nowUtc -and
+            $_.NotAfter.ToUniversalTime() -ge $nowUtc
+        } |
+        Sort-Object -Property NotAfter -Descending |
+        Select-Object -First 1
+
+    if ($null -ne $match) {
+        return [pscustomobject]@{
+            Found      = $true
+            Thumbprint = $match.Thumbprint
+            Detail     = "CN=$targetCn, Thumbprint=$($match.Thumbprint), HasPrivateKey=True, NotAfterUtc=$($match.NotAfter.ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ssZ'))"
+        }
+    }
+
+    return [pscustomobject]@{ Found = $false; Detail = "No valid certificate with exact CN='$targetCn' and HasPrivateKey=True in $storePath" }
 }
 
 function Invoke-FrameworkDependentPublish {
@@ -156,32 +238,33 @@ function Get-IisPrerequisiteReport {
         [string]$TargetPublishPath,
 
         [Parameter(Mandatory = $true)]
-        [string]$TargetCertsPath,
+        [string]$TargetCaCertPath,
 
         [Parameter(Mandatory = $true)]
-        [string]$TargetVaultJsonDir,
+        [string]$TargetStoreLocation,
 
         [Parameter(Mandatory = $true)]
-        [string]$SelectedVaultMode
+        [string]$TargetStoreName,
+
+        [Parameter(Mandatory = $true)]
+        [string]$TargetSubjectName,
+
+        [string]$TargetThumbprint = ""
     )
 
     $isElevated = Test-IsAdministrator
 
-    # 1. W3SVC Service
     $w3svc = Get-Service -Name "W3SVC" -ErrorAction SilentlyContinue
     $w3svcInstalled = $null -ne $w3svc
     $w3svcStatus = if ($w3svcInstalled) { $w3svc.Status.ToString() } else { "NotInstalled" }
 
-    # 2. appcmd.exe
     $appCmdPath = Join-Path $env:windir "System32\inetsrv\appcmd.exe"
     $appCmdExists = Test-Path -LiteralPath $appCmdPath
 
-    # 3. IIS PowerShell Modules
     $iisModules = @(Get-Module -ListAvailable -Name "WebAdministration", "IISAdministration" -ErrorAction SilentlyContinue)
     $iisModuleNames = @($iisModules | Select-Object -ExpandProperty Name -Unique)
     $iisModulesSummary = if ($iisModuleNames.Count -gt 0) { $iisModuleNames -join ", " } else { "NotAvailable" }
 
-    # 4. AspNetCoreModuleV2 DLL
     $programFilesRoot = [Environment]::GetFolderPath([Environment+SpecialFolder]::ProgramFiles)
     if ([string]::IsNullOrWhiteSpace($programFilesRoot)) {
         $programFilesRoot = $env:ProgramFiles
@@ -201,7 +284,6 @@ function Get-IisPrerequisiteReport {
         "Missing ($ancmV2Path)"
     }
 
-    # 5. applicationHost.config (safe read when non-elevated)
     $appHostConfigPath = Join-Path $env:windir "System32\inetsrv\config\applicationHost.config"
     $appHostStatus = "NotChecked"
     $appHostRegistered = $false
@@ -227,7 +309,6 @@ function Get-IisPrerequisiteReport {
         $appHostStatus = "Unavailable ($($_.Exception.Message))"
     }
 
-    # 6. .NET 10 ASP.NET Core Runtime
     $aspNet10Runtime = "NotDetected"
     $hasAspNet10Runtime = $false
     try {
@@ -247,12 +328,15 @@ function Get-IisPrerequisiteReport {
         $aspNet10Runtime = "CheckFailed ($($_.Exception.Message))"
     }
 
-    # 7. Artifact & path checks
     $publishArtifactReady = (Test-Path -LiteralPath (Join-Path $TargetPublishPath "Webfront.Net10.dll")) -and
                             (Test-Path -LiteralPath (Join-Path $TargetPublishPath "web.config")) -and
                             (Test-Path -LiteralPath (Join-Path $TargetPublishPath "appsettings.json"))
-    $certsDirExists = Test-Path -LiteralPath $TargetCertsPath
-    $vaultJsonDirExists = Test-Path -LiteralPath $TargetVaultJsonDir
+    $caCertExists = Test-Path -LiteralPath $TargetCaCertPath
+    $storeInfo = Find-StoreCertificateInfo `
+        -StoreLocation $TargetStoreLocation `
+        -StoreName $TargetStoreName `
+        -SubjectName $TargetSubjectName `
+        -Thumbprint $TargetThumbprint
 
     $checks = @(
         [pscustomobject]@{ Check = "Administrator Elevation"; Status = $(if ($isElevated) { "PASS" } else { "WARN" }); Detail = $(if ($isElevated) { "Elevated" } else { "Not elevated (required for live IIS deploy)" }) },
@@ -263,29 +347,30 @@ function Get-IisPrerequisiteReport {
         [pscustomobject]@{ Check = "applicationHost.config"; Status = $(if ($appHostRegistered) { "PASS" } else { "INFO" }); Detail = $appHostStatus },
         [pscustomobject]@{ Check = ".NET 10 Hosting Runtime"; Status = $(if ($hasAspNet10Runtime) { "PASS" } else { "FAIL" }); Detail = $aspNet10Runtime },
         [pscustomobject]@{ Check = "Publish Path"; Status = $(if ($publishArtifactReady) { "PASS" } else { "INFO" }); Detail = "$TargetPublishPath (ArtifactsReady=$publishArtifactReady)" },
-        [pscustomobject]@{ Check = "Certs Path"; Status = $(if ($certsDirExists) { "PASS" } else { "WARN" }); Detail = "$TargetCertsPath (Exists=$certsDirExists)" },
-        [pscustomobject]@{ Check = "Vault JSON Dir"; Status = $(if ($vaultJsonDirExists) { "PASS" } else { "INFO" }); Detail = "$TargetVaultJsonDir (Exists=$vaultJsonDirExists, Mode=$SelectedVaultMode)" }
+        [pscustomobject]@{ Check = "Root CA Cert File"; Status = $(if ($caCertExists) { "PASS" } else { "WARN" }); Detail = "$TargetCaCertPath (Exists=$caCertExists)" },
+        [pscustomobject]@{ Check = "Windows Cert Store"; Status = $(if ($storeInfo.Found) { "PASS" } else { "WARN" }); Detail = "$TargetStoreLocation\$TargetStoreName -> $($storeInfo.Detail)" }
     )
 
     Write-Host ""
-    Write-Host "=== IIS & AspNetCoreModuleV2 Prerequisite Report ==="
+    Write-Host "=== IIS & Mode 2 (Windows Cert Store) Prerequisite Report ==="
     foreach ($item in $checks) {
         Write-Host ("[{0,-4}] {1,-26} : {2}" -f $item.Status, $item.Check, $item.Detail)
     }
 
     return [pscustomobject]@{
-        IsElevated          = $isElevated
-        W3svcInstalled      = $w3svcInstalled
-        W3svcStatus         = $w3svcStatus
-        AppCmdPath          = $appCmdPath
-        AppCmdExists        = $appCmdExists
-        IisModules          = $iisModuleNames
-        AncmV2Path          = $ancmV2Path
-        AncmV2Exists        = $ancmV2Exists
-        HasAspNet10Runtime  = $hasAspNet10Runtime
-        AppHostStatus       = $appHostStatus
+        IsElevated           = $isElevated
+        W3svcInstalled       = $w3svcInstalled
+        W3svcStatus          = $w3svcStatus
+        AppCmdPath           = $appCmdPath
+        AppCmdExists         = $appCmdExists
+        IisModules           = $iisModuleNames
+        AncmV2Path           = $ancmV2Path
+        AncmV2Exists         = $ancmV2Exists
+        HasAspNet10Runtime   = $hasAspNet10Runtime
+        AppHostStatus        = $appHostStatus
         PublishArtifactReady = $publishArtifactReady
-        IsIisReady          = ($w3svcInstalled -and $appCmdExists -and $ancmV2Exists)
+        StoreCertFound       = $storeInfo.Found
+        IsIisReady           = ($w3svcInstalled -and $appCmdExists -and $ancmV2Exists)
     }
 }
 
@@ -296,11 +381,11 @@ $resolvedCertsPath = if ([string]::IsNullOrWhiteSpace($CertsPath)) {
 else {
     Resolve-TargetPath -PathValue $CertsPath
 }
-$resolvedVaultJsonDir = if ([string]::IsNullOrWhiteSpace($VaultJsonDir)) {
-    [System.IO.Path]::GetFullPath((Join-Path $repoRoot "vault\agent"))
+$resolvedCaCertPath = if ([string]::IsNullOrWhiteSpace($CaCertPath)) {
+    [System.IO.Path]::GetFullPath((Join-Path $resolvedCertsPath "root-ca.crt"))
 }
 else {
-    Resolve-TargetPath -PathValue $VaultJsonDir
+    Resolve-TargetPath -PathValue $CaCertPath
 }
 
 if ($PublishOnly) {
@@ -310,27 +395,33 @@ if ($PublishOnly) {
     exit 0
 }
 
+$normalizedCertThumbprint = Normalize-Thumbprint -Value $CertThumbprint
+$normalizedUnauthThumbprint = Normalize-Thumbprint -Value $UnauthorizedCertThumbprint
+$lookupMode = if ([string]::IsNullOrEmpty($normalizedCertThumbprint)) { "Subject CN (auto-rotation)" } else { "Thumbprint (pinned)" }
+
 $prereq = Get-IisPrerequisiteReport `
     -TargetPublishPath $resolvedPublishPath `
-    -TargetCertsPath $resolvedCertsPath `
-    -TargetVaultJsonDir $resolvedVaultJsonDir `
-    -SelectedVaultMode $VaultMode
+    -TargetCaCertPath $resolvedCaCertPath `
+    -TargetStoreLocation $CertStoreLocation `
+    -TargetStoreName $CertStoreName `
+    -TargetSubjectName $CertSubjectName `
+    -TargetThumbprint $normalizedCertThumbprint
 
 $appCmdExe = $prereq.AppCmdPath
 $appPoolIdentity = "IIS AppPool\$AppPoolName"
 $siteBinding = "http/*:${Port}:"
-$normalizedCertThumbprint = if ([string]::IsNullOrWhiteSpace($CertThumbprint)) { "" } else { $CertThumbprint.Trim() }
 $productionConfigPath = Join-Path $resolvedPublishPath "appsettings.Production.json"
 $productionConfigObject = [ordered]@{
     Vault = [ordered]@{
-        Mode                  = $VaultMode
-        Address               = $VaultAddress
-        CertSource            = $CertSource
-        CertThumbprint        = $normalizedCertThumbprint
-        AgentRenderedFilePath = (Join-Path $resolvedVaultJsonDir "appsettings.vault.json")
-        CaCertPath            = (Join-Path $resolvedCertsPath "root-ca.crt")
-        ClientPfxPath         = (Join-Path $resolvedCertsPath "webfront-net10.pfx")
-        UnauthorizedPfxPath   = (Join-Path $resolvedCertsPath "unauthorized-service.pfx")
+        Mode                        = "DirectMtls"
+        Address                     = $VaultAddress
+        CaCertPath                  = $resolvedCaCertPath
+        CertStoreLocation           = $CertStoreLocation
+        CertStoreName               = $CertStoreName
+        CertSubjectName             = $CertSubjectName
+        CertThumbprint              = $normalizedCertThumbprint
+        UnauthorizedCertSubjectName = $UnauthorizedCertSubjectName
+        UnauthorizedCertThumbprint  = $normalizedUnauthThumbprint
     }
 }
 $productionConfigJson = $productionConfigObject | ConvertTo-Json -Depth 4
@@ -353,24 +444,24 @@ $plannedCommands = [ordered]@{
     )
     NtfsAcls = @(
         "icacls `"$resolvedPublishPath`" /grant `"${appPoolIdentity}:(OI)(CI)RX`"",
-        "icacls `"$resolvedCertsPath`" /grant `"${appPoolIdentity}:(OI)(CI)R`"",
-        "icacls `"$resolvedVaultJsonDir`" /grant `"${appPoolIdentity}:(OI)(CI)R`""
+        "icacls `"$resolvedCaCertPath`" /grant `"${appPoolIdentity}:R`""
     )
 }
 
 if ($isDryRun) {
     Write-Host ""
-    Write-Host "=== [DRY-RUN] IIS Deployment Execution Plan ==="
+    Write-Host "=== [DRY-RUN] IIS Deployment Execution Plan (Mode 2: Direct mTLS + Windows Cert Store) ==="
     Write-Host "Site Name         : $SiteName"
     Write-Host "AppPool Name      : $AppPoolName (Identity: $appPoolIdentity, No Managed Code, 64-bit)"
     Write-Host "Binding           : $siteBinding (http://localhost:$Port/)"
     Write-Host "Publish Path      : $resolvedPublishPath (ArtifactsReady=$($prereq.PublishArtifactReady))"
-    Write-Host "Certs Path        : $resolvedCertsPath"
-    Write-Host "Vault JSON Dir    : $resolvedVaultJsonDir"
-    Write-Host "Vault Mode        : $VaultMode"
+    Write-Host "Vault Mode        : DirectMtls"
     Write-Host "Vault Address     : $VaultAddress"
-    Write-Host "Cert Source       : $CertSource"
-    Write-Host "Cert Thumbprint   : $(if ([string]::IsNullOrWhiteSpace($normalizedCertThumbprint)) { '(none)' } else { $normalizedCertThumbprint })"
+    Write-Host "Root CA Path      : $resolvedCaCertPath"
+    Write-Host "Cert Store        : $CertStoreLocation\$CertStoreName"
+    Write-Host "Lookup Strategy   : $lookupMode"
+    Write-Host "Cert Subject CN   : $CertSubjectName"
+    Write-Host "Cert Thumbprint   : $(if ([string]::IsNullOrEmpty($normalizedCertThumbprint)) { '(empty — lookup by Subject CN)' } else { $normalizedCertThumbprint })"
     Write-Host ""
     Write-Host "--- 1. Framework-Dependent Publish ---"
     foreach ($cmd in $plannedCommands.Publish) { Write-Host $cmd }
@@ -384,9 +475,10 @@ if ($isDryRun) {
     Write-Host "--- 4. IIS Production Overrides ($productionConfigPath) ---"
     Write-Host $productionConfigJson
     Write-Host ""
-    Write-Host "--- 5. Least-Privilege NTFS ACLs (Read-Only on Certs & Vault JSON) ---"
+    Write-Host "--- 5. Least-Privilege NTFS ACLs (Public Root CA Only; Zero Private Keys on Disk) ---"
     foreach ($cmd in $plannedCommands.NtfsAcls) { Write-Host $cmd }
-    Write-Host "# Guardrail: AppPool identity is NEVER granted Write/Modify/FullControl on CertsPath or VaultJsonDir."
+    Write-Host "# Note: Ensure '$appPoolIdentity' has Read-only ACL on the CNG/RSA machine private key in Cert:\$CertStoreLocation\$CertStoreName."
+    Write-Host "#       Run .\scripts\setup-and-deploy-iis-all.ps1 (elevated) to automate import and key ACL grant."
     Write-Host ""
     Write-Host "[DRY-RUN] Completed without modifying IIS or the filesystem."
     exit 0
@@ -410,17 +502,15 @@ if ($prereq.W3svcStatus -ne "Running") {
     Start-Service -Name "W3SVC"
 }
 
-if (-not (Test-Path -LiteralPath $resolvedCertsPath)) {
-    throw "Certs directory not found: '$resolvedCertsPath'. Run '.\scripts\generate-certs.ps1' or '.\scripts\bootstrap-vault.ps1' first."
+if (-not (Test-Path -LiteralPath $resolvedCaCertPath)) {
+    throw "Root CA certificate not found: '$resolvedCaCertPath'. Run '.\scripts\generate-certs.ps1' or '.\scripts\bootstrap-vault.ps1' first."
 }
 
-if (-not (Test-Path -LiteralPath $resolvedVaultJsonDir)) {
-    if ($PSCmdlet.ShouldProcess($resolvedVaultJsonDir, "Create Vault JSON directory")) {
-        New-Item -ItemType Directory -Path $resolvedVaultJsonDir -Force | Out-Null
-    }
+if (-not $prereq.StoreCertFound) {
+    Write-Warning "No matching client certificate with HasPrivateKey=True found in Cert:\$CertStoreLocation\$CertStoreName. The app will safely fail-back to empty secret until imported and granted Private Key Read ACL."
 }
 
-# Check AppPool state and stop before publishing so in-process Webfront.Net10.dll is not locked on re-deploy
+# Stop AppPool before publishing so in-process Webfront.Net10.dll is not locked on re-deploy
 $appPoolProbe = Invoke-NativeCommand -FilePath $appCmdExe -Arguments @("list", "apppool", $AppPoolName) -IgnoreExitCode
 $appPoolExists = ($appPoolProbe.ExitCode -eq 0) -and (-not [string]::IsNullOrWhiteSpace($appPoolProbe.Output))
 
@@ -441,9 +531,9 @@ if ($PSCmdlet.ShouldProcess($resolvedPublishPath, "Publish framework-dependent W
     Invoke-FrameworkDependentPublish -ProjectFile $projectPath -OutputDir $resolvedPublishPath
 }
 
-if ($PSCmdlet.ShouldProcess($productionConfigPath, "Write IIS Vault path and mode overrides")) {
+if ($PSCmdlet.ShouldProcess($productionConfigPath, "Write IIS Mode 2 (Windows Cert Store) overrides")) {
     [System.IO.File]::WriteAllText($productionConfigPath, $productionConfigJson + [Environment]::NewLine, [System.Text.UTF8Encoding]::new($false))
-    Write-Host "Wrote IIS production overrides: '$productionConfigPath' (Vault:Mode=$VaultMode, CertSource=$CertSource)"
+    Write-Host "Wrote IIS production overrides: '$productionConfigPath' (Mode=DirectMtls, Store=$CertStoreLocation\$CertStoreName, Lookup=$lookupMode)"
 }
 
 # Configure AppPool
@@ -492,23 +582,18 @@ if ($PSCmdlet.ShouldProcess("$SiteName/", "Bind site root application to AppPool
     [void](Invoke-NativeCommand -FilePath $appCmdExe -Arguments @("set", "app", "/app.name:$SiteName/", "/applicationPool:$AppPoolName"))
 }
 
-# Least-privilege NTFS ACLs (AppPool identity exists once AppPool is created)
+# Least-privilege NTFS ACLs: Read+Execute on publish dir, Read-only on public Root CA cert only
 if ($PSCmdlet.ShouldProcess($resolvedPublishPath, "Grant $appPoolIdentity ReadAndExecute (OI)(CI)RX")) {
     [void](Invoke-NativeCommand -FilePath "icacls.exe" -Arguments @($resolvedPublishPath, "/grant", "${appPoolIdentity}:(OI)(CI)RX"))
     Write-Host "Applied NTFS ACL on '$resolvedPublishPath': ${appPoolIdentity}:(OI)(CI)RX"
 }
 
-if ($PSCmdlet.ShouldProcess($resolvedCertsPath, "Grant $appPoolIdentity Read-only (OI)(CI)R")) {
-    [void](Invoke-NativeCommand -FilePath "icacls.exe" -Arguments @($resolvedCertsPath, "/grant", "${appPoolIdentity}:(OI)(CI)R"))
-    Write-Host "Applied NTFS ACL on '$resolvedCertsPath': ${appPoolIdentity}:(OI)(CI)R"
+if ($PSCmdlet.ShouldProcess($resolvedCaCertPath, "Grant $appPoolIdentity Read-only R")) {
+    [void](Invoke-NativeCommand -FilePath "icacls.exe" -Arguments @($resolvedCaCertPath, "/grant", "${appPoolIdentity}:R"))
+    Write-Host "Applied NTFS ACL on '$resolvedCaCertPath': ${appPoolIdentity}:R"
 }
 
-if ($PSCmdlet.ShouldProcess($resolvedVaultJsonDir, "Grant $appPoolIdentity Read-only (OI)(CI)R")) {
-    [void](Invoke-NativeCommand -FilePath "icacls.exe" -Arguments @($resolvedVaultJsonDir, "/grant", "${appPoolIdentity}:(OI)(CI)R"))
-    Write-Host "Applied NTFS ACL on '$resolvedVaultJsonDir': ${appPoolIdentity}:(OI)(CI)R"
-}
-
-# Start AppPool and Site
+# Start or recycle AppPool and Site
 if ($PSCmdlet.ShouldProcess($AppPoolName, "Start/Recycle IIS AppPool")) {
     $poolState = Invoke-NativeCommand -FilePath $appCmdExe -Arguments @("list", "apppool", $AppPoolName) -IgnoreExitCode
     if ($poolState.Output -match 'state:Started') {
@@ -527,14 +612,17 @@ if ($PSCmdlet.ShouldProcess($SiteName, "Start IIS Site")) {
 }
 
 Write-Host ""
-Write-Host "=== IIS Deployment Complete ==="
-Write-Host "Site URL     : http://localhost:$Port/"
-Write-Host "Health API   : http://localhost:$Port/api/status"
-Write-Host "AppPool      : $AppPoolName ($appPoolIdentity)"
-Write-Host "Publish Path : $resolvedPublishPath"
-Write-Host "Vault Mode   : $VaultMode"
-Write-Host "Vault Address: $VaultAddress"
-Write-Host "Cert Source  : $CertSource"
-if (-not [string]::IsNullOrWhiteSpace($normalizedCertThumbprint)) {
-    Write-Host "Thumbprint   : $normalizedCertThumbprint"
+Write-Host "=== IIS Mode 2 (Direct mTLS + Windows Cert Store) Deployment Complete ==="
+Write-Host "Site URL        : http://localhost:$Port/"
+Write-Host "Health API      : http://localhost:$Port/api/status"
+Write-Host "AppPool         : $AppPoolName ($appPoolIdentity)"
+Write-Host "Publish Path    : $resolvedPublishPath"
+Write-Host "Vault Mode      : DirectMtls"
+Write-Host "Vault Address   : $VaultAddress"
+Write-Host "Root CA Path    : $resolvedCaCertPath"
+Write-Host "Cert Store      : $CertStoreLocation\$CertStoreName"
+Write-Host "Lookup Strategy : $lookupMode"
+Write-Host "Cert Subject CN : $CertSubjectName"
+if (-not [string]::IsNullOrEmpty($normalizedCertThumbprint)) {
+    Write-Host "Cert Thumbprint : $normalizedCertThumbprint"
 }
