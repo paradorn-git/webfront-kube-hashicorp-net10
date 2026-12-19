@@ -14,6 +14,7 @@ public sealed class VaultDirectMtlsClientTests : IDisposable
 {
     private readonly string _tempDir;
     private const string PfxPassword = "super-secret-pfx-pass";
+    private const string UnauthPfxPassword = "super-secret-unauth-pass";
 
     public VaultDirectMtlsClientTests()
     {
@@ -82,6 +83,7 @@ public sealed class VaultDirectMtlsClientTests : IDisposable
         var result = await client.ExecuteAsync(options, VaultDirectTestMode.Authorized);
 
         Assert.Equal(VaultAuthStatus.Pass, result.Status);
+        Assert.Equal(VaultDirectMtlsClient.Pkcs12FileCertSource, result.CertSource);
         Assert.True(result.DirectVaultApiCalled);
         Assert.Equal("Secret from HashiCorp Vault 1.21.4 (mTLS Auth Passed!)", result.SecretMessage);
         Assert.Equal("HashiCorp Vault 1.21.4 KV v2", result.SecretSource);
@@ -100,28 +102,169 @@ public sealed class VaultDirectMtlsClientTests : IDisposable
     [Theory]
     [InlineData(HttpStatusCode.Forbidden)]
     [InlineData(HttpStatusCode.BadRequest)]
-    public async Task ExecuteAsync_UnauthorizedLogin403Or400_ReturnsFailWithEmptySecretAndTrace(HttpStatusCode statusCode)
+    public async Task ExecuteAsync_UnauthorizedLogin403Or400_ReturnsFailWithEmptySecretAndRedactsPasswords(HttpStatusCode statusCode)
     {
         var authPfx = CreateSelfSignedPfx("CN=webfront-net10.iis.local", PfxPassword, "auth.pfx");
-        var unauthPfx = CreateSelfSignedPfx("CN=unauthorized-service.iis.local", PfxPassword, "unauth.pfx");
+        var unauthPfx = CreateSelfSignedPfx("CN=unauthorized-service.iis.local", UnauthPfxPassword, "unauth.pfx");
         var caPath = CreateRootCaFile("CN=Local-Test-Root-CA", "root-ca.crt");
 
         var client = new VaultDirectMtlsClient(
             new ClientCertificateLoader(_tempDir),
             handlerFactory: (_, _, _) => new StubHttpMessageHandler((_, _) =>
-                Task.FromResult(JsonResponse(statusCode, """{"errors":["invalid certificate or no matching role"]}"""))));
+                Task.FromResult(JsonResponse(
+                    statusCode,
+                    $$"""{"errors":["invalid certificate using {{PfxPassword}} and {{UnauthPfxPassword}}"]}"""))));
 
         var options = CreateOptions(authPfx, unauthPfx, caPath);
 
         var result = await client.ExecuteAsync(options, VaultDirectTestMode.Unauthorized);
 
         Assert.Equal(VaultAuthStatus.Fail, result.Status);
+        Assert.Equal(VaultDirectMtlsClient.Pkcs12FileCertSource, result.CertSource);
         Assert.Equal(string.Empty, result.SecretMessage);
         Assert.Equal(string.Empty, result.SecretSource);
         Assert.True(result.DirectVaultApiCalled);
         Assert.NotNull(result.ErrorSummary);
         Assert.Contains(((int)statusCode).ToString(), result.ErrorSummary, StringComparison.Ordinal);
+        Assert.Contains("[REDACTED]", result.ErrorSummary, StringComparison.Ordinal);
+        Assert.DoesNotContain(PfxPassword, result.ErrorSummary, StringComparison.Ordinal);
+        Assert.DoesNotContain(UnauthPfxPassword, result.ErrorSummary, StringComparison.Ordinal);
         Assert.Contains(result.Steps, s => s.StepName == "mTLS Auth Login" && s.Status == "Fail");
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_NoCertMode_SkipsClientCertAndUsesNoneCertSource()
+    {
+        var caPath = CreateRootCaFile("CN=Local-Test-Root-CA", "root-ca.crt");
+        X509Certificate2? seenClientCert = null;
+
+        var client = new VaultDirectMtlsClient(
+            new ClientCertificateLoader(_tempDir),
+            handlerFactory: (clientCert, _, _) =>
+            {
+                seenClientCert = clientCert;
+                return new StubHttpMessageHandler((_, _) =>
+                    Task.FromResult(JsonResponse(HttpStatusCode.BadRequest, """{"errors":["client certificate must be supplied"]}""")));
+            });
+
+        var options = CreateOptions("missing.pfx", "missing-unauth.pfx", caPath);
+
+        var result = await client.ExecuteAsync(options, VaultDirectTestMode.NoCert);
+
+        Assert.Null(seenClientCert);
+        Assert.Equal("None", result.CertSource);
+        Assert.Equal(VaultAuthStatus.Fail, result.Status);
+        Assert.True(result.DirectVaultApiCalled);
+        Assert.Contains(result.Steps, s => s.StepName == "Client Certificate Load" && s.Status == "Skipped");
+        Assert.Contains(result.Steps, s => s.StepName == "mTLS Auth Login" && s.Status == "Fail");
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_KvV2ErrorResponse_ReturnsFailAndRedactsTokenAndPasswords()
+    {
+        var pfxPath = CreateSelfSignedPfx("CN=webfront-net10.iis.local", PfxPassword, "client.pfx");
+        var caPath = CreateRootCaFile("CN=Local-Test-Root-CA", "root-ca.crt");
+        const string fakeToken = "mock-vault-client-token-kv-err-999";
+
+        var client = new VaultDirectMtlsClient(
+            new ClientCertificateLoader(_tempDir),
+            handlerFactory: (_, _, _) => new StubHttpMessageHandler((req, _) =>
+            {
+                if (req.RequestUri!.AbsolutePath == "/v1/auth/cert/login")
+                {
+                    return Task.FromResult(JsonResponse(HttpStatusCode.OK, $$"""
+                        {
+                          "auth": {
+                            "client_token": "{{fakeToken}}",
+                            "policies": ["webfront-net10-read"]
+                          }
+                        }
+                        """));
+                }
+
+                return Task.FromResult(JsonResponse(
+                    HttpStatusCode.Forbidden,
+                    $$"""{"errors":["permission denied for token {{fakeToken}} pw={{PfxPassword}}"]}"""));
+            }));
+
+        var options = CreateOptions(pfxPath, pfxPath, caPath);
+
+        var result = await client.ExecuteAsync(options, VaultDirectTestMode.Authorized);
+
+        Assert.Equal(VaultAuthStatus.Fail, result.Status);
+        Assert.Equal(string.Empty, result.SecretMessage);
+        Assert.NotNull(result.ErrorSummary);
+        Assert.Contains("403", result.ErrorSummary, StringComparison.Ordinal);
+        Assert.Contains("[REDACTED]", result.ErrorSummary, StringComparison.Ordinal);
+        Assert.DoesNotContain(fakeToken, result.ErrorSummary, StringComparison.Ordinal);
+        Assert.DoesNotContain(PfxPassword, result.ErrorSummary, StringComparison.Ordinal);
+
+        var allTraceText = string.Join("\n", result.Steps.Select(s => s.Detail));
+        Assert.DoesNotContain(fakeToken, allTraceText, StringComparison.Ordinal);
+        Assert.DoesNotContain(PfxPassword, allTraceText, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_KvV2Exception_RedactsTokenAndPasswordsInTraceAndErrorSummary()
+    {
+        var pfxPath = CreateSelfSignedPfx("CN=webfront-net10.iis.local", PfxPassword, "client.pfx");
+        var caPath = CreateRootCaFile("CN=Local-Test-Root-CA", "root-ca.crt");
+        const string fakeToken = "mock-vault-client-token-kv-ex-777";
+
+        var client = new VaultDirectMtlsClient(
+            new ClientCertificateLoader(_tempDir),
+            handlerFactory: (_, _, _) => new StubHttpMessageHandler((req, _) =>
+            {
+                if (req.RequestUri!.AbsolutePath == "/v1/auth/cert/login")
+                {
+                    return Task.FromResult(JsonResponse(HttpStatusCode.OK, $$"""
+                        {
+                          "auth": {
+                            "client_token": "{{fakeToken}}",
+                            "policies": ["webfront-net10-read"]
+                          }
+                        }
+                        """));
+                }
+
+                throw new HttpRequestException($"KV failed with token={fakeToken} and pfx={PfxPassword} and unauth={UnauthPfxPassword}");
+            }));
+
+        var options = CreateOptions(pfxPath, pfxPath, caPath);
+
+        var result = await client.ExecuteAsync(options, VaultDirectTestMode.Authorized);
+
+        Assert.Equal(VaultAuthStatus.Fail, result.Status);
+        Assert.NotNull(result.ErrorSummary);
+        Assert.Contains("[REDACTED]", result.ErrorSummary, StringComparison.Ordinal);
+        Assert.DoesNotContain(fakeToken, result.ErrorSummary, StringComparison.Ordinal);
+        Assert.DoesNotContain(PfxPassword, result.ErrorSummary, StringComparison.Ordinal);
+        Assert.DoesNotContain(UnauthPfxPassword, result.ErrorSummary, StringComparison.Ordinal);
+
+        var allTraceText = string.Join("\n", result.Steps.Select(s => s.Detail));
+        Assert.DoesNotContain(fakeToken, allTraceText, StringComparison.Ordinal);
+        Assert.DoesNotContain(PfxPassword, allTraceText, StringComparison.Ordinal);
+        Assert.DoesNotContain(UnauthPfxPassword, allTraceText, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_LoginInvalidJson_RedactsPasswordsInTraceAndErrorSummary()
+    {
+        var pfxPath = CreateSelfSignedPfx("CN=webfront-net10.iis.local", PfxPassword, "client.pfx");
+        var caPath = CreateRootCaFile("CN=Local-Test-Root-CA", "root-ca.crt");
+
+        var client = new VaultDirectMtlsClient(
+            new ClientCertificateLoader(_tempDir),
+            handlerFactory: (_, _, _) => new StubHttpMessageHandler((_, _) =>
+                Task.FromResult(JsonResponse(HttpStatusCode.OK, "{not-valid-json"))));
+
+        var options = CreateOptions(pfxPath, pfxPath, caPath);
+
+        var result = await client.ExecuteAsync(options, VaultDirectTestMode.Authorized);
+
+        Assert.Equal(VaultAuthStatus.Fail, result.Status);
+        Assert.NotNull(result.ErrorSummary);
+        Assert.Contains("invalid", result.ErrorSummary, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain(PfxPassword, result.ErrorSummary, StringComparison.Ordinal);
     }
 
@@ -151,7 +294,7 @@ public sealed class VaultDirectMtlsClientTests : IDisposable
     }
 
     [Fact]
-    public async Task ExecuteAsync_NetworkOrTlsException_ReturnsFailSafelyWithEmptySecret()
+    public async Task ExecuteAsync_NetworkOrTlsException_ReturnsFailSafelyAndRedactsPasswords()
     {
         var pfxPath = CreateSelfSignedPfx("CN=webfront-net10.iis.local", PfxPassword, "client.pfx");
         var caPath = CreateRootCaFile("CN=Local-Test-Root-CA", "root-ca.crt");
@@ -160,7 +303,7 @@ public sealed class VaultDirectMtlsClientTests : IDisposable
             new ClientCertificateLoader(_tempDir),
             handlerFactory: (_, _, _) => new StubHttpMessageHandler((_, _) =>
                 throw new HttpRequestException(
-                    "TLS connection failed",
+                    $"TLS connection failed ({PfxPassword})",
                     new AuthenticationException("The remote certificate is invalid."))));
 
         var options = CreateOptions(pfxPath, pfxPath, caPath);
@@ -172,6 +315,7 @@ public sealed class VaultDirectMtlsClientTests : IDisposable
         Assert.True(result.DirectVaultApiCalled);
         Assert.NotNull(result.ErrorSummary);
         Assert.Contains("Authentication", result.ErrorSummary, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("[REDACTED]", result.ErrorSummary, StringComparison.Ordinal);
         Assert.DoesNotContain(PfxPassword, result.ErrorSummary, StringComparison.Ordinal);
     }
 
@@ -224,11 +368,10 @@ public sealed class VaultDirectMtlsClientTests : IDisposable
         SecretPath = "webfront-net10",
         AuthCertMount = "auth/cert",
         AuthCertRole = "webfront-net10",
-        CertSource = CertSources.File,
         ClientPfxPath = clientPfx,
         ClientPfxPassword = PfxPassword,
         UnauthorizedPfxPath = unauthPfx,
-        UnauthorizedPfxPassword = PfxPassword,
+        UnauthorizedPfxPassword = UnauthPfxPassword,
         CaCertPath = caPath,
         TimeoutSeconds = 5
     };

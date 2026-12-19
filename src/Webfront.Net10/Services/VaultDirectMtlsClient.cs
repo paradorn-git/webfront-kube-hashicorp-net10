@@ -14,6 +14,8 @@ namespace Webfront.Net10.Services;
 
 public sealed class VaultDirectMtlsClient : IVaultDirectMtlsClient
 {
+    public const string Pkcs12FileCertSource = "Pkcs12File";
+
     private readonly IClientCertificateLoader _certificateLoader;
     private readonly ILogger<VaultDirectMtlsClient> _logger;
     private readonly Func<X509Certificate2?, X509Certificate2?, int, HttpMessageHandler>? _handlerFactory;
@@ -44,7 +46,7 @@ public sealed class VaultDirectMtlsClient : IVaultDirectMtlsClient
         ArgumentNullException.ThrowIfNull(options);
 
         var steps = new List<DiagnosticTraceStep>();
-        var effectiveCertSource = ResolveEffectiveCertSourceName(options, testMode);
+        var effectiveCertSource = ResolveEffectiveCertSourceName(testMode);
         var directVaultApiCalled = false;
 
         if (!Uri.TryCreate(options.Address, UriKind.Absolute, out var baseUri) ||
@@ -98,6 +100,7 @@ public sealed class VaultDirectMtlsClient : IVaultDirectMtlsClient
                 });
         }
 
+        string? clientToken = null;
         try
         {
             using (handler)
@@ -109,7 +112,6 @@ public sealed class VaultDirectMtlsClient : IVaultDirectMtlsClient
                 // Step: mTLS Auth Login -> POST /v1/{AuthCertMount}/login
                 var loginPath = $"/v1/{VaultDiagnosticHelpers.TrimSlashes(options.AuthCertMount, "auth/cert")}/login";
                 var loginSw = Stopwatch.StartNew();
-                string? clientToken = null;
 
                 try
                 {
@@ -138,8 +140,11 @@ public sealed class VaultDirectMtlsClient : IVaultDirectMtlsClient
 
                     if (!loginResponse.IsSuccessStatusCode)
                     {
-                        var vaultError = VaultDiagnosticHelpers.ExtractVaultErrors(loginBody);
-                        var detail = $"POST {loginPath} returned HTTP {(int)loginResponse.StatusCode} ({loginResponse.ReasonPhrase}). {vaultError}".Trim();
+                        var vaultError = SanitizeSecrets(VaultDiagnosticHelpers.ExtractVaultErrors(loginBody), options, clientToken);
+                        var detail = SanitizeSecrets(
+                            $"POST {loginPath} returned HTTP {(int)loginResponse.StatusCode} ({loginResponse.ReasonPhrase}). {vaultError}".Trim(),
+                            options,
+                            clientToken);
                         steps.Add(Step("mTLS Auth Login", "Fail", loginSw.ElapsedMilliseconds, detail));
                         steps.Add(Step("Result / Fallback", "Fail", 0, "Vault mTLS login rejected; falling back to empty baseline secret (\"\")."));
                         return FailResult(effectiveCertSource, directVaultApiCalled, steps, detail);
@@ -147,7 +152,11 @@ public sealed class VaultDirectMtlsClient : IVaultDirectMtlsClient
 
                     if (!VaultDiagnosticHelpers.TryParseLoginResponse(loginBody, out clientToken, out var policies, out var parseError))
                     {
-                        var detail = $"POST {loginPath} returned HTTP {(int)loginResponse.StatusCode} but response was invalid: {parseError}";
+                        var safeParseError = SanitizeSecrets(parseError, options, clientToken);
+                        var detail = SanitizeSecrets(
+                            $"POST {loginPath} returned HTTP {(int)loginResponse.StatusCode} but response was invalid: {safeParseError}",
+                            options,
+                            clientToken);
                         steps.Add(Step("mTLS Auth Login", "Fail", loginSw.ElapsedMilliseconds, detail));
                         steps.Add(Step("Result / Fallback", "Fail", 0, "Invalid login payload; falling back to empty baseline secret (\"\")."));
                         return FailResult(effectiveCertSource, directVaultApiCalled, steps, detail);
@@ -168,8 +177,8 @@ public sealed class VaultDirectMtlsClient : IVaultDirectMtlsClient
                         steps.Add(Step("CA Pinning", caPinningStatus, 0, caPinningDetail));
                     }
 
-                    var safeMessage = FormatExceptionDetail(ex, options);
-                    var detail = $"POST {loginPath} failed: {safeMessage}";
+                    var safeMessage = FormatExceptionDetail(ex, options, clientToken);
+                    var detail = SanitizeSecrets($"POST {loginPath} failed: {safeMessage}", options, clientToken);
                     _logger.LogWarning("Direct mTLS login to {Path} failed: {Detail}", loginPath, safeMessage);
                     steps.Add(Step("mTLS Auth Login", "Fail", loginSw.ElapsedMilliseconds, detail));
                     steps.Add(Step("Result / Fallback", "Fail", 0, "Vault mTLS request failed; falling back to empty baseline secret (\"\")."));
@@ -192,8 +201,11 @@ public sealed class VaultDirectMtlsClient : IVaultDirectMtlsClient
 
                     if (!kvResponse.IsSuccessStatusCode)
                     {
-                        var vaultError = VaultDiagnosticHelpers.ExtractVaultErrors(kvBody);
-                        var detail = $"GET {kvPath} returned HTTP {(int)kvResponse.StatusCode} ({kvResponse.ReasonPhrase}). {vaultError}".Trim();
+                        var vaultError = SanitizeSecrets(VaultDiagnosticHelpers.ExtractVaultErrors(kvBody), options, clientToken);
+                        var detail = SanitizeSecrets(
+                            $"GET {kvPath} returned HTTP {(int)kvResponse.StatusCode} ({kvResponse.ReasonPhrase}). {vaultError}".Trim(),
+                            options,
+                            clientToken);
                         steps.Add(Step("KV v2 Secret Read", "Fail", kvSw.ElapsedMilliseconds, detail));
                         steps.Add(Step("Result / Fallback", "Fail", 0, "KV v2 secret read rejected; falling back to empty baseline secret (\"\")."));
                         return FailResult(effectiveCertSource, directVaultApiCalled, steps, detail);
@@ -201,7 +213,11 @@ public sealed class VaultDirectMtlsClient : IVaultDirectMtlsClient
 
                     if (!VaultDiagnosticHelpers.TryParseKvV2Response(kvBody, out var secretMessage, out var secretSource, out var kvParseError))
                     {
-                        var detail = $"GET {kvPath} returned HTTP {(int)kvResponse.StatusCode} but payload was invalid: {kvParseError}";
+                        var safeParseError = SanitizeSecrets(kvParseError, options, clientToken);
+                        var detail = SanitizeSecrets(
+                            $"GET {kvPath} returned HTTP {(int)kvResponse.StatusCode} but payload was invalid: {safeParseError}",
+                            options,
+                            clientToken);
                         steps.Add(Step("KV v2 Secret Read", "Fail", kvSw.ElapsedMilliseconds, detail));
                         steps.Add(Step("Result / Fallback", "Fail", 0, "Invalid KV v2 payload; falling back to empty baseline secret (\"\")."));
                         return FailResult(effectiveCertSource, directVaultApiCalled, steps, detail);
@@ -217,7 +233,7 @@ public sealed class VaultDirectMtlsClient : IVaultDirectMtlsClient
                         "Result / Fallback",
                         "Pass",
                         0,
-                        "Secret retrieved from HashiCorp Vault via Direct mTLS."));
+                        "Secret retrieved from HashiCorp Vault via Direct mTLS (PKCS#12 .pfx)."));
 
                     return new VaultDiagnosticResult(
                         Status: VaultAuthStatus.Pass,
@@ -232,8 +248,8 @@ public sealed class VaultDirectMtlsClient : IVaultDirectMtlsClient
                 catch (Exception ex) when (VaultDiagnosticHelpers.IsHandledVaultException(ex, cancellationToken))
                 {
                     kvSw.Stop();
-                    var safeMessage = FormatExceptionDetail(ex, options);
-                    var detail = $"GET {kvPath} failed: {safeMessage}";
+                    var safeMessage = FormatExceptionDetail(ex, options, clientToken);
+                    var detail = SanitizeSecrets($"GET {kvPath} failed: {safeMessage}", options, clientToken);
                     _logger.LogWarning("Direct mTLS KV read from {Path} failed: {Detail}", kvPath, safeMessage);
                     steps.Add(Step("KV v2 Secret Read", "Fail", kvSw.ElapsedMilliseconds, detail));
                     steps.Add(Step("Result / Fallback", "Fail", 0, "KV v2 read failed; falling back to empty baseline secret (\"\")."));
@@ -243,7 +259,7 @@ public sealed class VaultDirectMtlsClient : IVaultDirectMtlsClient
         }
         catch (Exception ex) when (VaultDiagnosticHelpers.IsHandledVaultException(ex, cancellationToken))
         {
-            var safeMessage = FormatExceptionDetail(ex, options);
+            var safeMessage = FormatExceptionDetail(ex, options, clientToken);
             steps.Add(Step("Direct mTLS Client", "Fail", 0, safeMessage));
             steps.Add(Step("Result / Fallback", "Fail", 0, "Unexpected mTLS error; falling back to empty baseline secret (\"\")."));
             return FailResult(effectiveCertSource, directVaultApiCalled, steps, safeMessage);
@@ -356,25 +372,29 @@ public sealed class VaultDirectMtlsClient : IVaultDirectMtlsClient
         }
     }
 
-    private static string FormatExceptionDetail(Exception ex, VaultOptions options)
+    private static string FormatExceptionDetail(Exception ex, VaultOptions options, string? clientToken)
     {
         return VaultDiagnosticHelpers.FormatExceptionDetail(
             ex,
+            clientToken,
             options.ClientPfxPassword,
             options.UnauthorizedPfxPassword);
     }
 
-    private static string ResolveEffectiveCertSourceName(VaultOptions options, VaultDirectTestMode testMode)
+    private static string SanitizeSecrets(string text, VaultOptions options, string? clientToken)
     {
-        return testMode switch
-        {
-            VaultDirectTestMode.WindowsStore => CertSources.WindowsStore,
-            VaultDirectTestMode.Unauthorized => CertSources.File,
-            VaultDirectTestMode.NoCert => "None",
-            _ => options.ResolveCertSource() == VaultCertSource.WindowsStore
-                ? CertSources.WindowsStore
-                : CertSources.File
-        };
+        return VaultDiagnosticHelpers.SanitizeSecrets(
+            text,
+            clientToken,
+            options.ClientPfxPassword,
+            options.UnauthorizedPfxPassword);
+    }
+
+    private static string ResolveEffectiveCertSourceName(VaultDirectTestMode testMode)
+    {
+        return testMode == VaultDirectTestMode.NoCert
+            ? "None"
+            : Pkcs12FileCertSource;
     }
 
     private static DiagnosticTraceStep Step(string name, string status, long durationMs, string detail)

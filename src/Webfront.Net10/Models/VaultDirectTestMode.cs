@@ -7,6 +7,5 @@ public enum VaultDirectTestMode
 {
     Authorized,
     Unauthorized,
-    NoCert,
-    WindowsStore
+    NoCert
 }

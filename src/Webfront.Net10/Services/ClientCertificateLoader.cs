@@ -66,17 +66,12 @@ public sealed class ClientCertificateLoader : IClientCertificateLoader
                     options.UnauthorizedPfxPassword,
                     "Unauthorized Client Certificate (.pfx)");
 
-            case VaultDirectTestMode.WindowsStore:
-                return LoadFromWindowsStore(
-                    options.CertThumbprint,
-                    options.CertStoreLocation,
-                    options.CertStoreName);
-
             case VaultDirectTestMode.Authorized:
             default:
-                return options.ResolveCertSource() == VaultCertSource.WindowsStore
-                    ? LoadFromWindowsStore(options.CertThumbprint, options.CertStoreLocation, options.CertStoreName)
-                    : LoadPkcs12FromFile(options.ClientPfxPath, options.ClientPfxPassword, "Authorized Client Certificate (.pfx)");
+                return LoadPkcs12FromFile(
+                    options.ClientPfxPath,
+                    options.ClientPfxPassword,
+                    "Authorized Client Certificate (.pfx)");
         }
     }
 
@@ -139,83 +134,6 @@ public sealed class ClientCertificateLoader : IClientCertificateLoader
         }
     }
 
-    public CertificateLoadResult LoadFromWindowsStore(string thumbprint, string storeLocation, string storeName)
-    {
-        var sw = Stopwatch.StartNew();
-
-        var normalizedThumbprint = NormalizeThumbprint(thumbprint);
-        if (string.IsNullOrEmpty(normalizedThumbprint))
-        {
-            sw.Stop();
-            const string detail = "Windows Certificate Store thumbprint is empty.";
-            return Failure("Client Certificate Load", sw.ElapsedMilliseconds, detail);
-        }
-
-        if (!normalizedThumbprint.All(Uri.IsHexDigit))
-        {
-            sw.Stop();
-            const string detail = "Windows Certificate Store thumbprint contains non-hexadecimal characters.";
-            return Failure("Client Certificate Load", sw.ElapsedMilliseconds, detail);
-        }
-
-        if (!TryParseStoreLocation(storeLocation, out var parsedLocation))
-        {
-            sw.Stop();
-            var detail = $"Unsupported Windows Certificate Store location '{storeLocation}'. Expected 'LocalMachine' or 'CurrentUser'.";
-            return Failure("Client Certificate Load", sw.ElapsedMilliseconds, detail);
-        }
-
-        var effectiveStoreName = string.IsNullOrWhiteSpace(storeName) ? "My" : storeName.Trim();
-
-        try
-        {
-            using var store = Enum.TryParse<StoreName>(effectiveStoreName, ignoreCase: true, out var enumStoreName)
-                ? new X509Store(enumStoreName, parsedLocation)
-                : new X509Store(effectiveStoreName, parsedLocation);
-
-            store.Open(OpenFlags.ReadOnly);
-            var matches = store.Certificates.Find(
-                X509FindType.FindByThumbprint,
-                normalizedThumbprint,
-                validOnly: false);
-
-            if (matches.Count == 0)
-            {
-                sw.Stop();
-                var detail = $"No certificate matching thumbprint '{normalizedThumbprint}' found in {parsedLocation}\\{effectiveStoreName}.";
-                return Failure("Client Certificate Load", sw.ElapsedMilliseconds, detail);
-            }
-
-            var selected = matches[0];
-            for (var i = 1; i < matches.Count; i++)
-            {
-                matches[i].Dispose();
-            }
-
-            if (!selected.HasPrivateKey)
-            {
-                selected.Dispose();
-                sw.Stop();
-                var detail = $"Certificate '{normalizedThumbprint}' in {parsedLocation}\\{effectiveStoreName} does not have an accessible private key.";
-                return Failure("Client Certificate Load", sw.ElapsedMilliseconds, detail);
-            }
-
-            sw.Stop();
-            var info = $"Loaded certificate from Windows Store {parsedLocation}\\{effectiveStoreName} (Subject='{selected.Subject}', Thumbprint={selected.Thumbprint}, HasPrivateKey=True).";
-            return new CertificateLoadResult(
-                success: true,
-                certificate: selected,
-                step: new DiagnosticTraceStep("Client Certificate Load", "Pass", sw.ElapsedMilliseconds, info, DateTimeOffset.UtcNow));
-        }
-        catch (Exception ex) when (ex is CryptographicException or UnauthorizedAccessException or PlatformNotSupportedException)
-        {
-            sw.Stop();
-            var detail = $"Failed to open or read Windows Store {parsedLocation}\\{effectiveStoreName}: {ex.Message}";
-            _logger.LogWarning(ex, "Error accessing Windows Certificate Store {Location}\\{StoreName}", parsedLocation, effectiveStoreName);
-            return Failure("Client Certificate Load", sw.ElapsedMilliseconds, detail);
-        }
-    }
-
     public CertificateLoadResult LoadRootCaCertificate(string caCertPath)
     {
         var sw = Stopwatch.StartNew();
@@ -257,39 +175,6 @@ public sealed class ClientCertificateLoader : IClientCertificateLoader
             _logger.LogWarning(ex, "I/O error loading Root CA from {Path}", resolvedPath);
             return Failure("Root CA Load", sw.ElapsedMilliseconds, detail);
         }
-    }
-
-    private static string NormalizeThumbprint(string? thumbprint)
-    {
-        if (string.IsNullOrWhiteSpace(thumbprint))
-        {
-            return string.Empty;
-        }
-
-        Span<char> buffer = stackalloc char[thumbprint.Length];
-        var index = 0;
-        foreach (var ch in thumbprint)
-        {
-            if (char.IsWhiteSpace(ch) || ch is ':' or '-' or '\u200E' or '\u200F')
-            {
-                continue;
-            }
-
-            buffer[index++] = char.ToUpperInvariant(ch);
-        }
-
-        return new string(buffer[..index]);
-    }
-
-    private static bool TryParseStoreLocation(string? storeLocation, out StoreLocation parsedLocation)
-    {
-        if (string.IsNullOrWhiteSpace(storeLocation))
-        {
-            parsedLocation = StoreLocation.LocalMachine;
-            return true;
-        }
-
-        return Enum.TryParse(storeLocation.Trim(), ignoreCase: true, out parsedLocation);
     }
 
     private static CertificateLoadResult Failure(string stepName, long durationMs, string detail)
