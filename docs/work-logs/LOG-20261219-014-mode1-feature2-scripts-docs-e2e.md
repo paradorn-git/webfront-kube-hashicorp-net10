@@ -2,9 +2,9 @@
 log_id: LOG-20261219-014
 date: 2026-12-19
 title: "Mode 1 Feature 2: Trim Scripts, Docs & E2E Verification to Vault Agent + PEM Mode (PR #11)"
-status: Pending Approval
-approved_by: ""
-approved_at: ""
+status: Approved
+approved_by: "User"
+approved_at: "2026-12-19"
 ---
 
 # LOG-20261219-014: Mode 1 Feature 2 — Trim Scripts, Docs & E2E Verification to Vault Agent + PEM Mode (`PR #11`)
@@ -22,7 +22,7 @@ approved_at: ""
 - [x] ยืนยันผล E2E verification (`4/4 PASS`, `0 Warning(s)`, `17/17 Passed`) และ secret hygiene
 - [x] Merge PR #11 เข้า `mode1-vault-agent-pem` (`cccae9f`)
 - [x] บันทึก Issue, Resolution และ Learning เรียบร้อย
-- [ ] ได้รับการอนุมัติ (Approved) จากผู้ใช้งานเพื่อปิด **Mode 1 (`mode1-vault-agent-pem`)** และเริ่ม **Mode 2 (Windows Cert Store)**
+- [x] ได้รับการอนุมัติ (Approved) จากผู้ใช้งานเพื่อปิด **Mode 1 (`mode1-vault-agent-pem`)** และเริ่ม **Mode 2 (Windows Cert Store)**
 
 ## 2. Testing
 | Test / Check | Command / Method | Result | Notes |
@@ -68,7 +68,7 @@ approved_at: ""
 - **Result**: `Approved (Ready to Merge)` — 0 defects, 9/9 PS scripts parse OK, 4/4 E2E checks pass, strict scope & secret hygiene confirmed.
 
 ## 7. Approval
-- **Status**: `Pending`
+- **Status**: `Approved`
 - **Reviewer**: `User`
-- **Approved At**: `-`
-- **Notes**: รอผู้ใช้งานยืนยัน Approve เพื่อปิด **Mode 1 (`mode1-vault-agent-pem`)** และเริ่ม **Mode 2 (`mode2-direct-mtls-certstore`)**
+- **Approved At**: `2026-12-19`
+- **Notes**: Approved by user. Mode 1 (`mode1-vault-agent-pem`) closed.
