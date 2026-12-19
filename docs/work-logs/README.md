@@ -12,3 +12,4 @@
 | log_id | Date | Title | Status | File |
 | :--- | :--- | :--- | :--- | :--- |
 | `LOG-20261219-001` | 2026-12-19 | Setup Task Governance Rules & Workflow | Pending Approval | [LOG-20261219-001-setup-task-governance.md](./LOG-20261219-001-setup-task-governance.md) |
+| `LOG-20261219-002` | 2026-12-19 | Establish ADRs, Foundation Docs, and Secret-Safe .gitignore | Pending Approval | [LOG-20261219-002-adr-and-foundation.md](./LOG-20261219-002-adr-and-foundation.md) |
