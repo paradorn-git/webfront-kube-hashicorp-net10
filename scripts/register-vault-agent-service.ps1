@@ -4,10 +4,7 @@ param(
 
     [string]$DisplayName = "Webfront Vault Agent (1.21.4)",
 
-    [string]$Description = "HashiCorp Vault Agent 1.21.4 for Webfront (.NET 10 on IIS) mTLS auth/cert secret rendering.",
-
-    [ValidateSet("Authorized", "Unauthorized")]
-    [string]$CertType = "Authorized",
+    [string]$Description = "HashiCorp Vault Agent 1.21.4 for Webfront (.NET 10 on IIS) Mode 1 PEM mTLS auth/cert secret rendering.",
 
     [string]$OutputPath = "vault/agent/appsettings.vault.json",
 
@@ -33,15 +30,8 @@ $repoRoot = Split-Path -Parent $PSScriptRoot
 $vaultExePath = Join-Path $repoRoot "tools\vault.exe"
 $certsDir = Join-Path $repoRoot "certs"
 $caCertPath = Join-Path $certsDir "root-ca.crt"
-
-if ($CertType -eq "Authorized") {
-    $clientCertPath = Join-Path $certsDir "webfront-net10.crt"
-    $clientKeyPath = Join-Path $certsDir "webfront-net10.key"
-}
-else {
-    $clientCertPath = Join-Path $certsDir "unauthorized-service.crt"
-    $clientKeyPath = Join-Path $certsDir "unauthorized-service.key"
-}
+$clientCertPath = Join-Path $certsDir "webfront-net10.crt"
+$clientKeyPath = Join-Path $certsDir "webfront-net10.key"
 
 $agentDir = Join-Path $repoRoot "vault\agent"
 $templateSourcePath = Join-Path $agentDir "appsettings.vault.json.ctmpl"

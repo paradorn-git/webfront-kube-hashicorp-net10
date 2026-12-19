@@ -5,10 +5,7 @@ param(
     [string]$VaultAddress = "https://localhost:8200",
 
     [ValidateRange(1, 65535)]
-    [int]$AgentPort = 8085,
-
-    [ValidateRange(1, 65535)]
-    [int]$DirectPort = 8086
+    [int]$AgentPort = 8085
 )
 
 Set-StrictMode -Version Latest
@@ -24,10 +21,8 @@ $unsealVaultScript = Join-Path $PSScriptRoot "unseal-vault.ps1"
 $vaultExePath = Join-Path $repoRoot "tools\vault.exe"
 $certsDir = Join-Path $repoRoot "certs"
 $caCertPath = Join-Path $certsDir "root-ca.crt"
-$clientPfxPath = Join-Path $certsDir "webfront-net10.pfx"
 $clientCertPath = Join-Path $certsDir "webfront-net10.crt"
 $clientKeyPath = Join-Path $certsDir "webfront-net10.key"
-$unauthorizedPfxPath = Join-Path $certsDir "unauthorized-service.pfx"
 
 $agentDir = Join-Path $repoRoot "vault\agent"
 $agentOutputPath = Join-Path $agentDir "appsettings.vault.json"
@@ -40,12 +35,7 @@ $agentSiteName = "WebfrontNet10-Agent"
 $agentAppPoolName = "WebfrontNet10AgentPool"
 $agentPublishPath = "C:\inetpub\wwwroot\WebfrontNet10-Agent"
 
-$directSiteName = "WebfrontNet10-DirectMtls"
-$directAppPoolName = "WebfrontNet10DirectPool"
-$directPublishPath = "C:\inetpub\wwwroot\WebfrontNet10-DirectMtls"
-
 $serviceOrTaskName = "WebfrontVaultAgent"
-$pfxPasswordPlain = "changeit"
 
 function Test-IsAdministrator {
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
@@ -135,35 +125,6 @@ function ConvertTo-HclPath {
     return ([System.IO.Path]::GetFullPath($Path)).Replace('\', '/')
 }
 
-function Get-CertificateThumbprintFromFile {
-    param(
-        [Parameter(Mandatory = $true)]
-        [string]$FilePath,
-
-        [string]$Password = ""
-    )
-
-    $cert = $null
-    try {
-        if ([string]::IsNullOrEmpty($Password)) {
-            $cert = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($FilePath)
-        }
-        else {
-            $cert = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2(
-                $FilePath,
-                $Password,
-                [System.Security.Cryptography.X509Certificates.X509KeyStorageFlags]::EphemeralKeySet
-            )
-        }
-        return $cert.Thumbprint
-    }
-    finally {
-        if ($null -ne $cert) {
-            $cert.Dispose()
-        }
-    }
-}
-
 function Get-VaultServerProbe {
     param(
         [Parameter(Mandatory = $true)]
@@ -217,73 +178,6 @@ function Get-VaultServerProbe {
     else {
         return [pscustomobject]@{ State = "Unreachable"; Detail = "ExitCode=$exitCode ($($text.Trim()))" }
     }
-}
-
-function Get-MachineKeyFilePath {
-    param(
-        [Parameter(Mandatory = $true)]
-        [System.Security.Cryptography.X509Certificates.X509Certificate2]$Certificate
-    )
-
-    $uniqueName = $null
-
-    $rsaKey = [System.Security.Cryptography.X509Certificates.RSACertificateExtensions]::GetRSAPrivateKey($Certificate)
-    if ($null -ne $rsaKey) {
-        try {
-            if ($rsaKey -is [System.Security.Cryptography.RSACng]) {
-                $uniqueName = $rsaKey.Key.UniqueName
-            }
-            elseif ($rsaKey -is [System.Security.Cryptography.RSACryptoServiceProvider]) {
-                $uniqueName = $rsaKey.CspKeyContainerInfo.UniqueKeyContainerName
-            }
-        }
-        finally {
-            $rsaKey.Dispose()
-        }
-    }
-
-    if ([string]::IsNullOrWhiteSpace($uniqueName)) {
-        $ecdsaKey = [System.Security.Cryptography.X509Certificates.ECDsaCertificateExtensions]::GetECDsaPrivateKey($Certificate)
-        if ($null -ne $ecdsaKey) {
-            try {
-                if ($ecdsaKey -is [System.Security.Cryptography.ECDsaCng]) {
-                    $uniqueName = $ecdsaKey.Key.UniqueName
-                }
-            }
-            finally {
-                $ecdsaKey.Dispose()
-            }
-        }
-    }
-
-    if ([string]::IsNullOrWhiteSpace($uniqueName) -and $null -ne $Certificate.PrivateKey) {
-        try {
-            if ($null -ne $Certificate.PrivateKey.CspKeyContainerInfo) {
-                $uniqueName = $Certificate.PrivateKey.CspKeyContainerInfo.UniqueKeyContainerName
-            }
-        }
-        catch {
-        }
-    }
-
-    if ([string]::IsNullOrWhiteSpace($uniqueName)) {
-        return $null
-    }
-
-    $candidateDirs = @(
-        (Join-Path $env:ProgramData "Microsoft\Crypto\Keys"),
-        (Join-Path $env:ProgramData "Microsoft\Crypto\RSA\MachineKeys"),
-        (Join-Path $env:ProgramData "Microsoft\Crypto\DSS\MachineKeys")
-    )
-
-    foreach ($dir in $candidateDirs) {
-        $candidateFile = Join-Path $dir $uniqueName
-        if (Test-Path -LiteralPath $candidateFile) {
-            return $candidateFile
-        }
-    }
-
-    return $null
 }
 
 function Invoke-HttpGetWithRetry {
@@ -416,31 +310,10 @@ if ($vaultExeExists) {
     $vaultExeDetail = if ($vaultVerProbe.ExitCode -eq 0) { $vaultVerProbe.Output } else { "Present ($vaultExePath)" }
 }
 
-$pfxExists = Test-Path -LiteralPath $clientPfxPath
 $caCertExists = Test-Path -LiteralPath $caCertPath
-$unauthPfxExists = Test-Path -LiteralPath $unauthorizedPfxPath
+$clientCertExists = Test-Path -LiteralPath $clientCertPath
+$clientKeyExists = Test-Path -LiteralPath $clientKeyPath
 $agentTemplatesExist = (Test-Path -LiteralPath $agentTemplateHclPath) -and (Test-Path -LiteralPath $agentTemplateSourcePath)
-
-$pfxThumbprint = $null
-if ($pfxExists) {
-    $pfxThumbprint = Get-CertificateThumbprintFromFile -FilePath $clientPfxPath -Password $pfxPasswordPlain
-}
-$caThumbprint = $null
-if ($caCertExists) {
-    $caThumbprint = Get-CertificateThumbprintFromFile -FilePath $caCertPath
-}
-
-$certInLocalMachineMy = $false
-if (-not [string]::IsNullOrWhiteSpace($pfxThumbprint)) {
-    $existingMy = @(Get-ChildItem -Path "Cert:\LocalMachine\My" -ErrorAction SilentlyContinue | Where-Object { $_.Thumbprint -eq $pfxThumbprint -and $_.HasPrivateKey })
-    $certInLocalMachineMy = $existingMy.Count -gt 0
-}
-
-$caInLocalMachineRoot = $false
-if (-not [string]::IsNullOrWhiteSpace($caThumbprint)) {
-    $existingRoot = @(Get-ChildItem -Path "Cert:\LocalMachine\Root" -ErrorAction SilentlyContinue | Where-Object { $_.Thumbprint -eq $caThumbprint })
-    $caInLocalMachineRoot = $existingRoot.Count -gt 0
-}
 
 $nssmPath = Resolve-NssmPath
 $wingetCmd = Get-Command -Name "winget.exe" -ErrorAction SilentlyContinue
@@ -455,24 +328,23 @@ $prereqRows = @(
     [pscustomobject]@{ Check = "AspNetCoreModuleV2"; Status = $(if ($ancmV2Exists) { "PASS" } else { "FAIL" }); Detail = $ancmV2Detail },
     [pscustomobject]@{ Check = ".NET 10 ASP.NET Runtime"; Status = $(if ($hasAspNet10Runtime) { "PASS" } else { "FAIL" }); Detail = $aspNet10Detail },
     [pscustomobject]@{ Check = "tools\vault.exe"; Status = $(if ($vaultExeExists) { "PASS" } else { "WARN" }); Detail = $vaultExeDetail },
-    [pscustomobject]@{ Check = "Vault Server ($VaultAddress)"; Status = $(if ($vaultProbe.State -eq "Unsealed") { "PASS" } elseif ($vaultProbe.State -eq "Sealed") { "WARN" } else { "WARN" }); Detail = "$($vaultProbe.State): $($vaultProbe.Detail)" },
-    [pscustomobject]@{ Check = "certs\webfront-net10.pfx"; Status = $(if ($pfxExists) { "PASS" } else { "FAIL" }); Detail = $(if ($pfxExists) { "$clientPfxPath (Thumbprint=$pfxThumbprint)" } else { "Missing ($clientPfxPath)" }) },
-    [pscustomobject]@{ Check = "certs\root-ca.crt"; Status = $(if ($caCertExists) { "PASS" } else { "FAIL" }); Detail = $(if ($caCertExists) { "$caCertPath (Thumbprint=$caThumbprint)" } else { "Missing ($caCertPath)" }) },
-    [pscustomobject]@{ Check = "LocalMachine\My Client Cert"; Status = $(if ($certInLocalMachineMy) { "PASS" } else { "INFO" }); Detail = "PresentWithPrivateKey=$certInLocalMachineMy" },
-    [pscustomobject]@{ Check = "LocalMachine\Root CA Cert"; Status = $(if ($caInLocalMachineRoot) { "PASS" } else { "INFO" }); Detail = "Present=$caInLocalMachineRoot" },
+    [pscustomobject]@{ Check = "Vault Server ($VaultAddress)"; Status = $(if ($vaultProbe.State -eq "Unsealed") { "PASS" } else { "WARN" }); Detail = "$($vaultProbe.State): $($vaultProbe.Detail)" },
+    [pscustomobject]@{ Check = "certs\root-ca.crt"; Status = $(if ($caCertExists) { "PASS" } else { "FAIL" }); Detail = $(if ($caCertExists) { $caCertPath } else { "Missing ($caCertPath)" }) },
+    [pscustomobject]@{ Check = "certs\webfront-net10.crt"; Status = $(if ($clientCertExists) { "PASS" } else { "FAIL" }); Detail = $(if ($clientCertExists) { $clientCertPath } else { "Missing ($clientCertPath)" }) },
+    [pscustomobject]@{ Check = "certs\webfront-net10.key"; Status = $(if ($clientKeyExists) { "PASS" } else { "FAIL" }); Detail = $(if ($clientKeyExists) { $clientKeyPath } else { "Missing ($clientKeyPath)" }) },
     [pscustomobject]@{ Check = "nssm.exe / winget.exe"; Status = "INFO"; Detail = "NSSM=$(if ($null -ne $nssmPath) { $nssmPath } else { 'Missing' }); winget=$(if ($null -ne $wingetCmd) { $wingetCmd.Source } else { 'Missing' })" },
     [pscustomobject]@{ Check = "Vault Agent Host Runner"; Status = "INFO"; Detail = "Service=$(if ($null -ne $vaultService) { $vaultService.Status } else { 'NotRegistered' }); Task=$(if ($null -ne $vaultTask) { $vaultTask.State } else { 'NotRegistered' })" }
 )
 
 Write-Host ""
-Write-Host "=== Step 1: Dual-Site IIS & Vault Prerequisite Report ==="
+Write-Host "=== Step 1: Mode 1 IIS & Vault Agent Prerequisite Report ==="
 foreach ($row in $prereqRows) {
     Write-Host ("[{0,-4}] {1,-28} : {2}" -f $row.Status, $row.Check, $row.Detail)
 }
 
 if ($isDryRun) {
     Write-Host ""
-    Write-Host "=== [DRY-RUN] Dual-Site IIS Full Setup & Deployment Plan ==="
+    Write-Host "=== [DRY-RUN] Mode 1 IIS Full Setup & Deployment Plan ==="
     Write-Host ""
     Write-Host "--- Step 2: Ensure IIS Windows Features ---"
     if (-not $w3svcInstalled -or -not $appCmdExists) {
@@ -495,7 +367,7 @@ if ($isDryRun) {
     }
 
     Write-Host ""
-    Write-Host "--- Step 4: Ensure Continuous Vault Agent (1.21.4) ---"
+    Write-Host "--- Step 4: Ensure Continuous Vault Agent (1.21.4, PEM .crt/.key) ---"
     if (-not $vaultExeExists) {
         Write-Host ".\scripts\install-vault-agent.ps1"
     }
@@ -508,11 +380,11 @@ if ($isDryRun) {
     if ($null -eq $nssmPath) {
         Write-Host "winget install --id NSSM.NSSM --exact --silent --accept-package-agreements --accept-source-agreements"
         Write-Host "# If NSSM is available after install:"
-        Write-Host ".\scripts\register-vault-agent-service.ps1 -CertType Authorized -ServiceManager NSSM -StartService"
+        Write-Host ".\scripts\register-vault-agent-service.ps1 -ServiceManager NSSM -StartService"
         Write-Host "# Fallback if NSSM remains unavailable: render '$agentRuntimeHclPath' (exit_after_auth=false, exit_on_retry_failure=false) and register SYSTEM Scheduled Task '$serviceOrTaskName' (AtStartup, RestartCount=3, ExecutionTimeLimit=PT0S) + Start-ScheduledTask"
     }
     elseif ($null -eq $vaultService) {
-        Write-Host ".\scripts\register-vault-agent-service.ps1 -CertType Authorized -ServiceManager NSSM -NssmPath `"$nssmPath`" -StartService"
+        Write-Host ".\scripts\register-vault-agent-service.ps1 -ServiceManager NSSM -NssmPath `"$nssmPath`" -StartService"
     }
     elseif ($vaultService.Status -ne "Running") {
         Write-Host "Start-Service -Name $serviceOrTaskName"
@@ -523,40 +395,16 @@ if ($isDryRun) {
     Write-Host "# Verify '$agentOutputPath' is rendered within 20s."
 
     Write-Host ""
-    Write-Host "--- Step 5: Deploy IIS Site 1 (Mode 1: VaultAgent on :$AgentPort) ---"
-    Write-Host ".\scripts\deploy-iis.ps1 -SiteName `"$agentSiteName`" -AppPoolName `"$agentAppPoolName`" -Port $AgentPort -PublishPath `"$agentPublishPath`" -VaultMode VaultAgent -VaultAddress `"$VaultAddress`""
+    Write-Host "--- Step 5: Deploy Mode 1 IIS Site (VaultAgent on :$AgentPort) ---"
+    Write-Host ".\scripts\deploy-iis.ps1 -SiteName `"$agentSiteName`" -AppPoolName `"$agentAppPoolName`" -Port $AgentPort -PublishPath `"$agentPublishPath`" -VaultJsonDir `"$agentDir`" -VaultAddress `"$VaultAddress`""
 
     Write-Host ""
-    Write-Host "--- Step 6: Import Certs, Deploy IIS Site 2 (Mode 2: DirectMtls on :$DirectPort), & Grant Key ACL ---"
-    $thumbDisplay = if ([string]::IsNullOrWhiteSpace($pfxThumbprint)) { "<THUMBPRINT>" } else { $pfxThumbprint }
-    if (-not $certInLocalMachineMy) {
-        Write-Host "Import-PfxCertificate -FilePath `"$clientPfxPath`" -CertStoreLocation `"Cert:\LocalMachine\My`" -Password (ConvertTo-SecureString `"$pfxPasswordPlain`" -AsPlainText -Force) -Exportable:`$false"
-    }
-    else {
-        Write-Host "[SKIP] Client certificate '$thumbDisplay' already exists in Cert:\LocalMachine\My."
-    }
-    if (-not $caInLocalMachineRoot) {
-        Write-Host "Import-Certificate -FilePath `"$caCertPath`" -CertStoreLocation `"Cert:\LocalMachine\Root`""
-    }
-    else {
-        Write-Host "[SKIP] Root CA certificate already exists in Cert:\LocalMachine\Root."
-    }
-    Write-Host ".\scripts\deploy-iis.ps1 -SiteName `"$directSiteName`" -AppPoolName `"$directAppPoolName`" -Port $DirectPort -PublishPath `"$directPublishPath`" -VaultMode DirectMtls -CertSource File -CertThumbprint `"$thumbDisplay`" -VaultAddress `"$VaultAddress`""
-    Write-Host "icacls.exe `"<MachineKeyPath_For_$thumbDisplay>`" /grant `"IIS AppPool\${directAppPoolName}:R`""
-
+    Write-Host "--- Step 6: Live HTTP & Antiforgery POST Verification ---"
+    Write-Host "GET http://localhost:$AgentPort/api/status  -> Server~Microsoft-IIS, mode=VaultAgent, authStatus=Pass, directVaultApiCalled=false, non-empty effectiveSecretMessage, no certSource property"
+    Write-Host "GET http://localhost:$AgentPort/            -> Server~Microsoft-IIS, HTTP 200"
+    Write-Host "POST http://localhost:$AgentPort/?handler=InspectAgentFile (with antiforgery token -> Pass)"
     Write-Host ""
-    Write-Host "--- Step 7: Live HTTP & Antiforgery POST Verification ---"
-    Write-Host "GET http://localhost:$AgentPort/api/status   -> Server~Microsoft-IIS, mode=VaultAgent, authStatus=Pass, directVaultApiCalled=false, non-empty effectiveSecretMessage"
-    Write-Host "GET http://localhost:$AgentPort/             -> Server~Microsoft-IIS, HTTP 200"
-    Write-Host "GET http://localhost:$DirectPort/api/status  -> Server~Microsoft-IIS, mode=DirectMtls, authStatus=Pass, directVaultApiCalled=true, non-empty effectiveSecretMessage"
-    Write-Host "GET http://localhost:$DirectPort/            -> Server~Microsoft-IIS, HTTP 200"
-    Write-Host "POST http://localhost:$AgentPort/?handler=InspectAgentFile       (with antiforgery token -> Pass)"
-    Write-Host "POST http://localhost:$DirectPort/?handler=TestDirectAuthorized  (with antiforgery token -> Pass)"
-    Write-Host "POST http://localhost:$DirectPort/?handler=TestDirectUnauthorized (with antiforgery token -> Fail)"
-    Write-Host "POST http://localhost:$DirectPort/?handler=TestDirectNoCert      (with antiforgery token -> Fail)"
-    Write-Host "POST http://localhost:$DirectPort/?handler=TestDirectWindowsStore (with antiforgery token -> Pass)"
-    Write-Host ""
-    Write-Host "[DRY-RUN] Completed without modifying IIS, certificates, services, or files."
+    Write-Host "[DRY-RUN] Completed without modifying IIS, services, or files."
     exit 0
 }
 
@@ -573,8 +421,8 @@ foreach ($requiredScript in @($deployIisScript, $installVaultAgentScript, $regis
     }
 }
 
-if (-not $pfxExists -or -not $caCertExists -or -not $unauthPfxExists -or -not (Test-Path -LiteralPath $clientCertPath) -or -not (Test-Path -LiteralPath $clientKeyPath)) {
-    throw "Required PKI certificates are missing in '$certsDir'. Run '.\scripts\bootstrap-vault.ps1' first."
+if (-not $caCertExists -or -not $clientCertExists -or -not $clientKeyExists) {
+    throw "Required Mode 1 PEM certificates are missing in '$certsDir'. Run '.\scripts\bootstrap-vault.ps1' first."
 }
 
 if (-not $agentTemplatesExist) {
@@ -657,7 +505,7 @@ else {
 }
 
 # ==============================================================================
-# Step 4: Ensure Continuous Vault Agent (1.21.4)
+# Step 4: Ensure Continuous Vault Agent (1.21.4, PEM .crt/.key)
 # ==============================================================================
 Write-Host ""
 Write-Host "=== Step 4: Ensuring Continuous Vault Agent (1.21.4) ==="
@@ -699,7 +547,7 @@ if ($null -ne $nssmPath) {
     $existingSvc = Get-Service -Name $serviceOrTaskName -ErrorAction SilentlyContinue
     if ($null -eq $existingSvc) {
         $agentWaitMarkerUtc = [DateTime]::UtcNow.AddSeconds(-2)
-        & $registerVaultServiceScript -CertType Authorized -ServiceManager NSSM -NssmPath $nssmPath -StartService
+        & $registerVaultServiceScript -ServiceManager NSSM -NssmPath $nssmPath -StartService
         $agentStartedOrRestarted = $true
     }
     elseif ($existingSvc.Status -ne "Running") {
@@ -766,7 +614,7 @@ else {
         -Trigger $taskTrigger `
         -Principal $taskPrincipal `
         -Settings $taskSettings `
-        -Description "Continuous HashiCorp Vault Agent (1.21.4) for Webfront.Net10 IIS" `
+        -Description "Continuous HashiCorp Vault Agent (1.21.4) for Webfront.Net10 Mode 1 IIS" `
         -Force)
     Start-ScheduledTask -TaskName $serviceOrTaskName
     $agentStartedOrRestarted = $true
@@ -801,105 +649,31 @@ if (-not $renderedOk) {
 Write-Host "Verified freshly rendered Vault Agent secret file: '$agentOutputPath'."
 
 # ==============================================================================
-# Step 5: Deploy IIS Site 1 (VaultAgent on :8085)
+# Step 5: Deploy Mode 1 IIS Site (VaultAgent on :8085)
 # ==============================================================================
 Write-Host ""
-Write-Host "=== Step 5: Deploying IIS Site 1 ($agentSiteName on :$AgentPort) ==="
+Write-Host "=== Step 5: Deploying Mode 1 IIS Site ($agentSiteName on :$AgentPort) ==="
 & $deployIisScript `
     -SiteName $agentSiteName `
     -AppPoolName $agentAppPoolName `
     -Port $AgentPort `
     -PublishPath $agentPublishPath `
-    -VaultMode "VaultAgent" `
+    -VaultJsonDir $agentDir `
     -VaultAddress $VaultAddress
 
 # ==============================================================================
-# Step 6: Import Certs, Deploy IIS Site 2 (DirectMtls on :8086), & Grant Key ACL
+# Step 6: Live HTTP & Antiforgery POST Verification
 # ==============================================================================
 Write-Host ""
-Write-Host "=== Step 6: Importing Certificates & Deploying IIS Site 2 ($directSiteName on :$DirectPort) ==="
-
-$securePfxPass = ConvertTo-SecureString -String $pfxPasswordPlain -AsPlainText -Force
-$existingMyCert = Get-ChildItem -Path "Cert:\LocalMachine\My" -ErrorAction SilentlyContinue |
-    Where-Object { $_.Thumbprint -eq $pfxThumbprint -and $_.HasPrivateKey } |
-    Select-Object -First 1
-
-if ($null -eq $existingMyCert) {
-    Write-Host "Importing '$clientPfxPath' into Cert:\LocalMachine\My..."
-    $importedCert = Import-PfxCertificate `
-        -FilePath $clientPfxPath `
-        -CertStoreLocation "Cert:\LocalMachine\My" `
-        -Password $securePfxPass `
-        -Exportable:$false
-    $pfxThumbprint = $importedCert.Thumbprint
-    Write-Host "Imported client certificate into Cert:\LocalMachine\My (Thumbprint: $pfxThumbprint)."
-}
-else {
-    Write-Host "Client certificate already present in Cert:\LocalMachine\My (Thumbprint: $pfxThumbprint)."
-}
-
-$existingRootCa = Get-ChildItem -Path "Cert:\LocalMachine\Root" -ErrorAction SilentlyContinue |
-    Where-Object { $_.Thumbprint -eq $caThumbprint } |
-    Select-Object -First 1
-
-if ($null -eq $existingRootCa) {
-    Write-Host "Importing '$caCertPath' into Cert:\LocalMachine\Root..."
-    [void](Import-Certificate -FilePath $caCertPath -CertStoreLocation "Cert:\LocalMachine\Root")
-    Write-Host "Imported Root CA into Cert:\LocalMachine\Root (Thumbprint: $caThumbprint)."
-}
-else {
-    Write-Host "Root CA already present in Cert:\LocalMachine\Root (Thumbprint: $caThumbprint)."
-}
-
-& $deployIisScript `
-    -SiteName $directSiteName `
-    -AppPoolName $directAppPoolName `
-    -Port $DirectPort `
-    -PublishPath $directPublishPath `
-    -VaultMode "DirectMtls" `
-    -CertSource "File" `
-    -CertThumbprint $pfxThumbprint `
-    -VaultAddress $VaultAddress
-
-# Grant Read-only private key ACL to IIS AppPool\WebfrontNet10DirectPool
-$storeCert = Get-ChildItem -Path "Cert:\LocalMachine\My" |
-    Where-Object { $_.Thumbprint -eq $pfxThumbprint -and $_.HasPrivateKey } |
-    Select-Object -First 1
-if ($null -eq $storeCert) {
-    throw "Unable to locate imported certificate '$pfxThumbprint' with private key in Cert:\LocalMachine\My."
-}
-
-$machineKeyFilePath = Get-MachineKeyFilePath -Certificate $storeCert
-if ([string]::IsNullOrWhiteSpace($machineKeyFilePath)) {
-    throw "Unable to resolve CNG/RSA machine key file path for certificate '$pfxThumbprint'."
-}
-
-$directAppPoolIdentity = "IIS AppPool\$directAppPoolName"
-[void](Invoke-NativeCommand -FilePath "icacls.exe" -Arguments @($machineKeyFilePath, "/grant", "${directAppPoolIdentity}:R"))
-Write-Host "Granted Read-only private key ACL on '$machineKeyFilePath' to '$directAppPoolIdentity'."
-
-# Recycle DirectPool to ensure worker process picks up private key ACL
-[void](Invoke-NativeCommand -FilePath $appCmdPath -Arguments @("recycle", "apppool", "/apppool.name:$directAppPoolName") -IgnoreExitCode)
-
-# ==============================================================================
-# Step 7: Live HTTP & Antiforgery POST Verification
-# ==============================================================================
-Write-Host ""
-Write-Host "=== Step 7: Live HTTP & Antiforgery POST Verification ==="
+Write-Host "=== Step 6: Live HTTP & Antiforgery POST Verification ==="
 
 $agentBaseUrl = "http://localhost:$AgentPort"
-$directBaseUrl = "http://localhost:$DirectPort"
-
-$resp8085Status = Invoke-HttpGetWithRetry -Url "$agentBaseUrl/api/status"
-$resp8085Home = Invoke-HttpGetWithRetry -Url "$agentBaseUrl/"
-$resp8086Status = Invoke-HttpGetWithRetry -Url "$directBaseUrl/api/status"
-$resp8086Home = Invoke-HttpGetWithRetry -Url "$directBaseUrl/"
+$respStatus = Invoke-HttpGetWithRetry -Url "$agentBaseUrl/api/status"
+$respHome = Invoke-HttpGetWithRetry -Url "$agentBaseUrl/"
 
 foreach ($item in @(
-    @{ Url = "$agentBaseUrl/api/status"; Resp = $resp8085Status },
-    @{ Url = "$agentBaseUrl/"; Resp = $resp8085Home },
-    @{ Url = "$directBaseUrl/api/status"; Resp = $resp8086Status },
-    @{ Url = "$directBaseUrl/"; Resp = $resp8086Home }
+    @{ Url = "$agentBaseUrl/api/status"; Resp = $respStatus },
+    @{ Url = "$agentBaseUrl/"; Resp = $respHome }
 )) {
     if ($item.Resp.StatusCode -ne 200) {
         throw "Expected HTTP 200 from '$($item.Url)', got $($item.Resp.StatusCode)."
@@ -911,27 +685,16 @@ foreach ($item in @(
     Write-Host ("[PASS] GET {0} -> HTTP 200 (Server: {1})" -f $item.Url, $serverHeader)
 }
 
-$json8085 = $resp8085Status.Content | ConvertFrom-Json
-if ($json8085.mode -ne "VaultAgent") { throw "Expected :$AgentPort mode='VaultAgent', got '$($json8085.mode)'." }
-if ($json8085.authStatus -ne "Pass") { throw "Expected :$AgentPort authStatus='Pass', got '$($json8085.authStatus)'." }
-if ($json8085.directVaultApiCalled -ne $false) { throw "Expected :$AgentPort directVaultApiCalled=false, got '$($json8085.directVaultApiCalled)'." }
-if ([string]::IsNullOrWhiteSpace($json8085.effectiveSecretMessage)) { throw "Expected :$AgentPort non-empty effectiveSecretMessage." }
-Write-Host ("[PASS] :$AgentPort /api/status -> mode={0}, authStatus={1}, directVaultApiCalled={2}, secretLen={3}" -f $json8085.mode, $json8085.authStatus, $json8085.directVaultApiCalled, $json8085.effectiveSecretMessage.Length)
-
-$json8086 = $resp8086Status.Content | ConvertFrom-Json
-if ($json8086.mode -ne "DirectMtls") { throw "Expected :$DirectPort mode='DirectMtls', got '$($json8086.mode)'." }
-if ($json8086.authStatus -ne "Pass") { throw "Expected :$DirectPort authStatus='Pass', got '$($json8086.authStatus)'." }
-if ($json8086.directVaultApiCalled -ne $true) { throw "Expected :$DirectPort directVaultApiCalled=true, got '$($json8086.directVaultApiCalled)'." }
-if ([string]::IsNullOrWhiteSpace($json8086.effectiveSecretMessage)) { throw "Expected :$DirectPort non-empty effectiveSecretMessage." }
-Write-Host ("[PASS] :$DirectPort /api/status -> mode={0}, authStatus={1}, directVaultApiCalled={2}, secretLen={3}" -f $json8086.mode, $json8086.authStatus, $json8086.directVaultApiCalled, $json8086.effectiveSecretMessage.Length)
+$statusJson = $respStatus.Content | ConvertFrom-Json
+if ($statusJson.mode -ne "VaultAgent") { throw "Expected :$AgentPort mode='VaultAgent', got '$($statusJson.mode)'." }
+if ($statusJson.authStatus -ne "Pass") { throw "Expected :$AgentPort authStatus='Pass', got '$($statusJson.authStatus)'." }
+if ($statusJson.directVaultApiCalled -ne $false) { throw "Expected :$AgentPort directVaultApiCalled=false, got '$($statusJson.directVaultApiCalled)'." }
+if ([string]::IsNullOrWhiteSpace($statusJson.effectiveSecretMessage)) { throw "Expected :$AgentPort non-empty effectiveSecretMessage." }
+if ($null -ne $statusJson.PSObject.Properties["certSource"]) { throw "Expected :$AgentPort /api/status NOT to expose 'certSource' property." }
+Write-Host ("[PASS] :$AgentPort /api/status -> mode={0}, authStatus={1}, directVaultApiCalled={2}, secretLen={3}, certSourceAbsent=True" -f $statusJson.mode, $statusJson.authStatus, $statusJson.directVaultApiCalled, $statusJson.effectiveSecretMessage.Length)
 
 Invoke-AntiforgeryPostTest -BaseUrl $agentBaseUrl -Handler "InspectAgentFile" -ExpectedResult "Pass" -RequiredSubstring "Direct Vault API Called: <strong>No</strong>"
-Invoke-AntiforgeryPostTest -BaseUrl $directBaseUrl -Handler "TestDirectAuthorized" -ExpectedResult "Pass"
-Invoke-AntiforgeryPostTest -BaseUrl $directBaseUrl -Handler "TestDirectUnauthorized" -ExpectedResult "Fail"
-Invoke-AntiforgeryPostTest -BaseUrl $directBaseUrl -Handler "TestDirectNoCert" -ExpectedResult "Fail"
-Invoke-AntiforgeryPostTest -BaseUrl $directBaseUrl -Handler "TestDirectWindowsStore" -ExpectedResult "Pass"
 
 Write-Host ""
-Write-Host "=== Dual-Site IIS Setup, Deployment, and Live Verification Complete ==="
-Write-Host "Site 1 (VaultAgent) : $agentBaseUrl/ (Site=$agentSiteName, Pool=$agentAppPoolName)"
-Write-Host "Site 2 (DirectMtls) : $directBaseUrl/ (Site=$directSiteName, Pool=$directAppPoolName, Thumbprint=$pfxThumbprint)"
+Write-Host "=== Mode 1 IIS Setup, Deployment, and Live Verification Complete ==="
+Write-Host "Site (VaultAgent) : $agentBaseUrl/ (Site=$agentSiteName, Pool=$agentAppPoolName)"

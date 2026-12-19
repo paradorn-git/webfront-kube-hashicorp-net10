@@ -1,8 +1,7 @@
 [CmdletBinding()]
 param(
     [switch]$Force,
-    [switch]$ForceServerCert,
-    [string]$PfxPassword = "changeit"
+    [switch]$ForceServerCert
 )
 
 Set-StrictMode -Version Latest
@@ -42,55 +41,41 @@ function Write-AsciiConfigFile {
     [System.IO.File]::WriteAllText($Path, $content, [System.Text.UTF8Encoding]::new($false))
 }
 
-function Test-PfxFile {
+function Test-PemKeyPair {
     param(
         [Parameter(Mandatory = $true)]
-        [string]$PfxPath,
+        [string]$CertPath,
         [Parameter(Mandatory = $true)]
-        [string]$Password,
+        [string]$KeyPath,
         [Parameter(Mandatory = $true)]
         [string]$ExpectedCommonName
     )
 
-    if (-not (Test-Path -LiteralPath $PfxPath)) {
-        throw "PFX file not found: $PfxPath"
+    if (-not (Test-Path -LiteralPath $CertPath)) {
+        throw "Certificate file not found: $CertPath"
+    }
+    if (-not (Test-Path -LiteralPath $KeyPath)) {
+        throw "Private key file not found: $KeyPath"
     }
 
-    $prevPass = $env:PFX_VERIFY_PASS
-    $env:PFX_VERIFY_PASS = $Password
-    try {
-        Invoke-OpenSsl -Arguments @("pkcs12", "-info", "-in", $PfxPath, "-noout", "-passin", "env:PFX_VERIFY_PASS")
+    $certInfo = & openssl x509 -in $CertPath -noout -subject 2>$null
+    if ($LASTEXITCODE -ne 0) {
+        throw "Failed to parse PEM certificate: $CertPath"
     }
-    finally {
-        if ($null -eq $prevPass) {
-            Remove-Item Env:PFX_VERIFY_PASS -ErrorAction SilentlyContinue
-        }
-        else {
-            $env:PFX_VERIFY_PASS = $prevPass
-        }
+    if (($certInfo -join " ") -notmatch [regex]::Escape($ExpectedCommonName)) {
+        throw "Certificate '$CertPath' subject '$certInfo' does not contain '$ExpectedCommonName'."
     }
 
-    $loaderType = [System.Type]::GetType("System.Security.Cryptography.X509Certificates.X509CertificateLoader, System.Security.Cryptography", $false)
-    $cert = $null
-    try {
-        if ($null -ne $loaderType) {
-            $cert = [System.Security.Cryptography.X509Certificates.X509CertificateLoader]::LoadPkcs12FromFile($PfxPath, $Password)
-        }
-        else {
-            $cert = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($PfxPath, $Password)
-        }
-
-        if (-not $cert.HasPrivateKey) {
-            throw "PFX '$PfxPath' loaded without an associated private key."
-        }
-        if ($cert.Subject -notmatch [regex]::Escape("CN=$ExpectedCommonName")) {
-            throw "PFX '$PfxPath' subject '$($cert.Subject)' does not contain 'CN=$ExpectedCommonName'."
-        }
+    $certModulus = (& openssl x509 -in $CertPath -noout -modulus 2>$null) -join ""
+    if ($LASTEXITCODE -ne 0) {
+        throw "Failed to extract modulus from certificate: $CertPath"
     }
-    finally {
-        if ($null -ne $cert) {
-            $cert.Dispose()
-        }
+    $keyModulus = (& openssl rsa -in $KeyPath -noout -modulus 2>$null) -join ""
+    if ($LASTEXITCODE -ne 0) {
+        throw "Failed to extract modulus from private key: $KeyPath"
+    }
+    if ($certModulus -ne $keyModulus) {
+        throw "Certificate '$CertPath' does not match private key '$KeyPath'."
     }
 }
 
@@ -104,7 +89,6 @@ function New-SignedLeafCertificate {
         [string]$KeyPath,
         [Parameter(Mandatory = $true)]
         [string]$CertPath,
-        [string]$PfxPath,
         [Parameter(Mandatory = $true)]
         [string[]]$ExtensionLines,
         [Parameter(Mandatory = $true)]
@@ -112,8 +96,7 @@ function New-SignedLeafCertificate {
         [Parameter(Mandatory = $true)]
         [string]$RootCaKeyPath,
         [Parameter(Mandatory = $true)]
-        [string]$SerialPath,
-        [string]$Password
+        [string]$SerialPath
     )
 
     $csrPath = Join-Path ([System.IO.Path]::GetDirectoryName($CertPath)) "$Name.csr"
@@ -147,29 +130,6 @@ function New-SignedLeafCertificate {
             "-sha256",
             "-extfile", $extPath
         )
-
-        if (-not [string]::IsNullOrEmpty($PfxPath)) {
-            $prevPass = $env:PFX_EXPORT_PASS
-            $env:PFX_EXPORT_PASS = $Password
-            try {
-                Invoke-OpenSsl -Arguments @(
-                    "pkcs12", "-export",
-                    "-out", $PfxPath,
-                    "-inkey", $KeyPath,
-                    "-in", $CertPath,
-                    "-certfile", $RootCaCertPath,
-                    "-passout", "env:PFX_EXPORT_PASS"
-                )
-            }
-            finally {
-                if ($null -eq $prevPass) {
-                    Remove-Item Env:PFX_EXPORT_PASS -ErrorAction SilentlyContinue
-                }
-                else {
-                    $env:PFX_EXPORT_PASS = $prevPass
-                }
-            }
-        }
     }
     finally {
         Remove-Item -LiteralPath $csrPath -Force -ErrorAction SilentlyContinue
@@ -193,13 +153,8 @@ $rootCaSrl = Join-Path $certsDir "root-ca.srl"
 $vaultKey = Join-Path $certsDir "vault-server.key"
 $vaultCrt = Join-Path $certsDir "vault-server.crt"
 
-$authKey = Join-Path $certsDir "webfront-net10.key"
-$authCrt = Join-Path $certsDir "webfront-net10.crt"
-$authPfx = Join-Path $certsDir "webfront-net10.pfx"
-
-$unauthKey = Join-Path $certsDir "unauthorized-service.key"
-$unauthCrt = Join-Path $certsDir "unauthorized-service.crt"
-$unauthPfx = Join-Path $certsDir "unauthorized-service.pfx"
+$agentKey = Join-Path $certsDir "webfront-net10.key"
+$agentCrt = Join-Path $certsDir "webfront-net10.crt"
 
 $caRegenerated = $false
 if ($Force -or -not (Test-Path -LiteralPath $rootCaKey) -or -not (Test-Path -LiteralPath $rootCaCrt)) {
@@ -263,13 +218,12 @@ else {
     Write-Host "Vault server cert already exists; skipping."
 }
 
-if ($Force -or $caRegenerated -or -not (Test-Path -LiteralPath $authKey) -or -not (Test-Path -LiteralPath $authCrt) -or -not (Test-Path -LiteralPath $authPfx)) {
+if ($Force -or $caRegenerated -or -not (Test-Path -LiteralPath $agentKey) -or -not (Test-Path -LiteralPath $agentCrt)) {
     New-SignedLeafCertificate `
         -Name "webfront-net10" `
         -CommonName "webfront-net10.iis.local" `
-        -KeyPath $authKey `
-        -CertPath $authCrt `
-        -PfxPath $authPfx `
+        -KeyPath $agentKey `
+        -CertPath $agentCrt `
         -ExtensionLines @(
             "basicConstraints = CA:FALSE",
             "keyUsage = critical, digitalSignature",
@@ -279,40 +233,17 @@ if ($Force -or $caRegenerated -or -not (Test-Path -LiteralPath $authKey) -or -no
         ) `
         -RootCaCertPath $rootCaCrt `
         -RootCaKeyPath $rootCaKey `
-        -SerialPath $rootCaSrl `
-        -Password $PfxPassword
+        -SerialPath $rootCaSrl
 }
 else {
-    Write-Host "Authorized client cert (webfront-net10) already exists; skipping."
-}
-
-if ($Force -or $caRegenerated -or -not (Test-Path -LiteralPath $unauthKey) -or -not (Test-Path -LiteralPath $unauthCrt) -or -not (Test-Path -LiteralPath $unauthPfx)) {
-    New-SignedLeafCertificate `
-        -Name "unauthorized-service" `
-        -CommonName "unauthorized-service.iis.local" `
-        -KeyPath $unauthKey `
-        -CertPath $unauthCrt `
-        -PfxPath $unauthPfx `
-        -ExtensionLines @(
-            "basicConstraints = CA:FALSE",
-            "keyUsage = critical, digitalSignature",
-            "extendedKeyUsage = clientAuth",
-            "subjectKeyIdentifier = hash",
-            "authorityKeyIdentifier = keyid,issuer"
-        ) `
-        -RootCaCertPath $rootCaCrt `
-        -RootCaKeyPath $rootCaKey `
-        -SerialPath $rootCaSrl `
-        -Password $PfxPassword
-}
-else {
-    Write-Host "Unauthorized client cert (unauthorized-service) already exists; skipping."
+    Write-Host "Vault Agent client cert (webfront-net10) already exists; skipping."
 }
 
 Remove-Item -LiteralPath $rootCaSrl -Force -ErrorAction SilentlyContinue
 
-Write-Host "Verifying PKCS#12 (.pfx) bundles..."
-Test-PfxFile -PfxPath $authPfx -Password $PfxPassword -ExpectedCommonName "webfront-net10.iis.local"
-Test-PfxFile -PfxPath $unauthPfx -Password $PfxPassword -ExpectedCommonName "unauthorized-service.iis.local"
+Write-Host "Verifying Mode 1 PEM certificate/key pairs..."
+Test-PemKeyPair -CertPath $rootCaCrt -KeyPath $rootCaKey -ExpectedCommonName "Webfront-Net10 Local Root CA"
+Test-PemKeyPair -CertPath $vaultCrt -KeyPath $vaultKey -ExpectedCommonName "localhost"
+Test-PemKeyPair -CertPath $agentCrt -KeyPath $agentKey -ExpectedCommonName "webfront-net10.iis.local"
 
-Write-Host "PKI generation and verification completed successfully under: $certsDir"
+Write-Host "Mode 1 PKI generation and verification completed successfully under: $certsDir"
