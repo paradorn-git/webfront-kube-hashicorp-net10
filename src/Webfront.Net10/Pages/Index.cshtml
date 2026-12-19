@@ -134,40 +134,72 @@
         <div class="card-header">
             <div>
                 <h2 id="live-controls-heading" class="card-title">Live Test Dashboard Controls</h2>
-                <p class="card-subtitle">Trigger real-time mTLS auth/cert tests or inspect Mode 1 Vault Agent rendered JSON (antiforgery protected)</p>
+                <p class="card-subtitle">Trigger real-time <code>auth/cert</code> (mTLS / Vault Agent) or <code>auth/kubernetes</code> (ServiceAccount JWT) diagnostics (antiforgery protected)</p>
             </div>
         </div>
 
-        <div class="actions-grid">
-            <form method="post" asp-page-handler="TestDirectAuthorized" class="action-form">
-                <button type="submit" class="btn btn--primary">
-                    Test Direct mTLS (Authorized .pfx)
-                </button>
-            </form>
+        <div class="controls-groups">
+            <div class="control-group" role="group" aria-labelledby="cert-controls-heading">
+                <h3 id="cert-controls-heading" class="control-group-title">
+                    <code>auth/cert</code> &mdash; IIS / mTLS / Vault Agent
+                </h3>
+                <div class="actions-grid">
+                    <form method="post" asp-page-handler="TestDirectAuthorized" class="action-form">
+                        <button type="submit" class="btn btn--primary">
+                            Test Direct mTLS (Authorized .pfx)
+                        </button>
+                    </form>
 
-            <form method="post" asp-page-handler="TestDirectUnauthorized" class="action-form">
-                <button type="submit" class="btn btn--danger">
-                    Test Direct mTLS (Unauthorized .pfx)
-                </button>
-            </form>
+                    <form method="post" asp-page-handler="TestDirectUnauthorized" class="action-form">
+                        <button type="submit" class="btn btn--danger">
+                            Test Direct mTLS (Unauthorized .pfx)
+                        </button>
+                    </form>
 
-            <form method="post" asp-page-handler="TestDirectNoCert" class="action-form">
-                <button type="submit" class="btn btn--secondary">
-                    Test Direct mTLS (No Client Cert)
-                </button>
-            </form>
+                    <form method="post" asp-page-handler="TestDirectNoCert" class="action-form">
+                        <button type="submit" class="btn btn--secondary">
+                            Test Direct mTLS (No Client Cert)
+                        </button>
+                    </form>
 
-            <form method="post" asp-page-handler="TestDirectWindowsStore" class="action-form">
-                <button type="submit" class="btn btn--secondary">
-                    Test Direct mTLS (Windows Store)
-                </button>
-            </form>
+                    <form method="post" asp-page-handler="TestDirectWindowsStore" class="action-form">
+                        <button type="submit" class="btn btn--secondary">
+                            Test Direct mTLS (Windows Store)
+                        </button>
+                    </form>
 
-            <form method="post" asp-page-handler="InspectAgentFile" class="action-form">
-                <button type="submit" class="btn btn--secondary">
-                    Inspect Mode 1 Agent File (appsettings.vault.json)
-                </button>
-            </form>
+                    <form method="post" asp-page-handler="InspectAgentFile" class="action-form">
+                        <button type="submit" class="btn btn--secondary">
+                            Inspect Mode 1 Agent File (appsettings.vault.json)
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <div class="control-group" role="group" aria-labelledby="k8s-controls-heading">
+                <h3 id="k8s-controls-heading" class="control-group-title">
+                    <code>auth/kubernetes</code> &mdash; Kubernetes ServiceAccount
+                </h3>
+                <div class="actions-grid">
+                    <form method="post" asp-page-handler="TestKubernetesAuthorized" class="action-form">
+                        <button type="submit" class="btn btn--primary">
+                            Test Kubernetes Auth (Authorized SA)
+                        </button>
+                    </form>
+
+                    <form method="post" asp-page-handler="TestKubernetesUnauthorized" class="action-form">
+                        <button type="submit" class="btn btn--danger">
+                            Test Kubernetes Auth (Unauthorized SA)
+                        </button>
+                    </form>
+
+                    <form method="post" asp-page-handler="TestKubernetesMissingToken" class="action-form">
+                        <button type="submit" class="btn btn--secondary">
+                            Test Kubernetes Auth (Missing Token)
+                        </button>
+                    </form>
+                </div>
+            </div>
         </div>
     </section>
 

@@ -16,6 +16,13 @@ param(
     [ValidateSet("VaultAgent", "DirectMtls")]
     [string]$VaultMode = "VaultAgent",
 
+    [ValidateSet("File", "WindowsStore")]
+    [string]$CertSource = "File",
+
+    [string]$CertThumbprint = "",
+
+    [string]$VaultAddress = "https://localhost:8200",
+
     [switch]$PublishOnly,
 
     [switch]$DryRun
@@ -312,10 +319,14 @@ $prereq = Get-IisPrerequisiteReport `
 $appCmdExe = $prereq.AppCmdPath
 $appPoolIdentity = "IIS AppPool\$AppPoolName"
 $siteBinding = "http/*:${Port}:"
+$normalizedCertThumbprint = if ([string]::IsNullOrWhiteSpace($CertThumbprint)) { "" } else { $CertThumbprint.Trim() }
 $productionConfigPath = Join-Path $resolvedPublishPath "appsettings.Production.json"
 $productionConfigObject = [ordered]@{
     Vault = [ordered]@{
         Mode                  = $VaultMode
+        Address               = $VaultAddress
+        CertSource            = $CertSource
+        CertThumbprint        = $normalizedCertThumbprint
         AgentRenderedFilePath = (Join-Path $resolvedVaultJsonDir "appsettings.vault.json")
         CaCertPath            = (Join-Path $resolvedCertsPath "root-ca.crt")
         ClientPfxPath         = (Join-Path $resolvedCertsPath "webfront-net10.pfx")
@@ -357,6 +368,9 @@ if ($isDryRun) {
     Write-Host "Certs Path        : $resolvedCertsPath"
     Write-Host "Vault JSON Dir    : $resolvedVaultJsonDir"
     Write-Host "Vault Mode        : $VaultMode"
+    Write-Host "Vault Address     : $VaultAddress"
+    Write-Host "Cert Source       : $CertSource"
+    Write-Host "Cert Thumbprint   : $(if ([string]::IsNullOrWhiteSpace($normalizedCertThumbprint)) { '(none)' } else { $normalizedCertThumbprint })"
     Write-Host ""
     Write-Host "--- 1. Framework-Dependent Publish ---"
     foreach ($cmd in $plannedCommands.Publish) { Write-Host $cmd }
@@ -406,19 +420,33 @@ if (-not (Test-Path -LiteralPath $resolvedVaultJsonDir)) {
     }
 }
 
+# Check AppPool state and stop before publishing so in-process Webfront.Net10.dll is not locked on re-deploy
+$appPoolProbe = Invoke-NativeCommand -FilePath $appCmdExe -Arguments @("list", "apppool", $AppPoolName) -IgnoreExitCode
+$appPoolExists = ($appPoolProbe.ExitCode -eq 0) -and (-not [string]::IsNullOrWhiteSpace($appPoolProbe.Output))
+
+if ($appPoolExists -and $appPoolProbe.Output -match 'state:Started') {
+    if ($PSCmdlet.ShouldProcess($AppPoolName, "Stop running IIS AppPool before publish")) {
+        [void](Invoke-NativeCommand -FilePath $appCmdExe -Arguments @("stop", "apppool", "/apppool.name:$AppPoolName") -IgnoreExitCode)
+        for ($waitAttempt = 0; $waitAttempt -lt 15; $waitAttempt++) {
+            $stateCheck = Invoke-NativeCommand -FilePath $appCmdExe -Arguments @("list", "apppool", $AppPoolName) -IgnoreExitCode
+            if ($stateCheck.Output -match 'state:Stopped') {
+                break
+            }
+            Start-Sleep -Seconds 1
+        }
+    }
+}
+
 if ($PSCmdlet.ShouldProcess($resolvedPublishPath, "Publish framework-dependent Webfront.Net10 build")) {
     Invoke-FrameworkDependentPublish -ProjectFile $projectPath -OutputDir $resolvedPublishPath
 }
 
 if ($PSCmdlet.ShouldProcess($productionConfigPath, "Write IIS Vault path and mode overrides")) {
     [System.IO.File]::WriteAllText($productionConfigPath, $productionConfigJson + [Environment]::NewLine, [System.Text.UTF8Encoding]::new($false))
-    Write-Host "Wrote IIS production overrides: '$productionConfigPath' (Vault:Mode=$VaultMode)"
+    Write-Host "Wrote IIS production overrides: '$productionConfigPath' (Vault:Mode=$VaultMode, CertSource=$CertSource)"
 }
 
 # Configure AppPool
-$appPoolProbe = Invoke-NativeCommand -FilePath $appCmdExe -Arguments @("list", "apppool", $AppPoolName) -IgnoreExitCode
-$appPoolExists = ($appPoolProbe.ExitCode -eq 0) -and (-not [string]::IsNullOrWhiteSpace($appPoolProbe.Output))
-
 if (-not $appPoolExists) {
     if ($PSCmdlet.ShouldProcess($AppPoolName, "Create IIS AppPool")) {
         [void](Invoke-NativeCommand -FilePath $appCmdExe -Arguments @("add", "apppool", "/name:$AppPoolName", "/managedRuntimeVersion:"))
@@ -505,3 +533,8 @@ Write-Host "Health API   : http://localhost:$Port/api/status"
 Write-Host "AppPool      : $AppPoolName ($appPoolIdentity)"
 Write-Host "Publish Path : $resolvedPublishPath"
 Write-Host "Vault Mode   : $VaultMode"
+Write-Host "Vault Address: $VaultAddress"
+Write-Host "Cert Source  : $CertSource"
+if (-not [string]::IsNullOrWhiteSpace($normalizedCertThumbprint)) {
+    Write-Host "Thumbprint   : $normalizedCertThumbprint"
+}

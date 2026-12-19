@@ -20,3 +20,4 @@
 | `LOG-20261219-007` | 2026-12-19 | IIS Framework-Dependent Deployment, web.config & Least-Privilege NTFS ACL Scripts | Approved | [LOG-20261219-007-iis-deployment-scripts.md](./LOG-20261219-007-iis-deployment-scripts.md) |
 | `LOG-20261219-008` | 2026-12-19 | End-to-End Verification Suite & Evidence Report (All PRD Goals) | Approved | [LOG-20261219-008-e2e-verification-suite.md](./LOG-20261219-008-e2e-verification-suite.md) |
 | `LOG-20261219-005` | 2026-12-19 | Diagnose HashiCorp Vault UI Access Failure (HTTP vs HTTPS & Untrusted Local Root CA) | Approved | [LOG-20261219-005-diagnose-vault-ui-access.md](./LOG-20261219-005-diagnose-vault-ui-access.md) |
+| `LOG-20261219-009` | 2026-12-19 | Dual-Auth Verification & Automation (Kubernetes auth/kubernetes on kind + Windows IIS auth/cert) | Approved | [LOG-20261219-009-real-iis-k8s-dual-auth.md](./LOG-20261219-009-real-iis-k8s-dual-auth.md) |

@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param(
     [switch]$Force,
+    [switch]$ForceServerCert,
     [string]$PfxPassword = "changeit"
 )
 
@@ -240,7 +241,7 @@ else {
     Write-Host "Root CA already exists; reusing existing root-ca.crt / root-ca.key."
 }
 
-if ($Force -or $caRegenerated -or -not (Test-Path -LiteralPath $vaultKey) -or -not (Test-Path -LiteralPath $vaultCrt)) {
+if ($Force -or $ForceServerCert -or $caRegenerated -or -not (Test-Path -LiteralPath $vaultKey) -or -not (Test-Path -LiteralPath $vaultCrt)) {
     New-SignedLeafCertificate `
         -Name "vault-server" `
         -CommonName "localhost" `
@@ -250,7 +251,7 @@ if ($Force -or $caRegenerated -or -not (Test-Path -LiteralPath $vaultKey) -or -n
             "basicConstraints = CA:FALSE",
             "keyUsage = critical, digitalSignature, keyEncipherment",
             "extendedKeyUsage = serverAuth",
-            "subjectAltName = DNS:localhost,IP:127.0.0.1",
+            "subjectAltName = DNS:localhost,DNS:webfront-vault,DNS:host.docker.internal,IP:127.0.0.1",
             "subjectKeyIdentifier = hash",
             "authorityKeyIdentifier = keyid,issuer"
         ) `

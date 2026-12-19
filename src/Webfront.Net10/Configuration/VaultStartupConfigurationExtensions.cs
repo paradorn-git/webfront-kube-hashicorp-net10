@@ -11,7 +11,8 @@ public static class VaultStartupConfigurationExtensions
 {
     public static WebApplicationBuilder AddWebfrontVaultConfiguration(
         this WebApplicationBuilder builder,
-        IVaultDirectMtlsClient? directMtlsClient = null)
+        IVaultDirectMtlsClient? directMtlsClient = null,
+        IVaultKubernetesAuthClient? kubernetesAuthClient = null)
     {
         ArgumentNullException.ThrowIfNull(builder);
 
@@ -22,7 +23,8 @@ public static class VaultStartupConfigurationExtensions
             builder.Environment.ContentRootPath,
             builder.Environment.EnvironmentName,
             diagnosticStore,
-            directMtlsClient);
+            directMtlsClient,
+            kubernetesAuthClient);
 
         return builder;
     }
@@ -32,7 +34,8 @@ public static class VaultStartupConfigurationExtensions
         string contentRootPath,
         string environmentName,
         StartupVaultDiagnosticStore diagnosticStore,
-        IVaultDirectMtlsClient? directMtlsClient = null)
+        IVaultDirectMtlsClient? directMtlsClient = null,
+        IVaultKubernetesAuthClient? kubernetesAuthClient = null)
     {
         ArgumentNullException.ThrowIfNull(configurationBuilder);
         ArgumentNullException.ThrowIfNull(diagnosticStore);
@@ -43,7 +46,7 @@ public static class VaultStartupConfigurationExtensions
 
         if (!vaultOptions.TryParseMode(out var mode))
         {
-            var error = $"Unrecognized Vault:Mode '{vaultOptions.Mode}'. Expected Local, VaultAgent, or DirectMtls.";
+            var error = $"Unrecognized Vault:Mode '{vaultOptions.Mode}'. Expected Local, VaultAgent, DirectMtls, or KubernetesAuth.";
             diagnosticStore.Update(new StartupVaultDiagnosticState(
                 Mode: VaultMode.VaultAgent,
                 CertSource: vaultOptions.CertSource,
@@ -77,6 +80,14 @@ public static class VaultStartupConfigurationExtensions
                     contentRootPath,
                     diagnosticStore,
                     directMtlsClient));
+                break;
+
+            case VaultMode.KubernetesAuth:
+                configurationBuilder.Add(new KubernetesAuthConfigurationSource(
+                    vaultOptions,
+                    contentRootPath,
+                    diagnosticStore,
+                    kubernetesAuthClient));
                 break;
         }
 

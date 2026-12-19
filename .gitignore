@@ -447,8 +447,9 @@ vault/agent/appsettings.vault.json
 vault/agent/token
 vault/agent/vault-agent.runtime.hcl
 
-# Downloaded Vault Agent Binaries & Archives
+# Downloaded Vault Agent Binaries, Tools & Archives
 tools/vault.exe
+tools/kind.exe
 tools/*.zip
 
 # Rendered Vault Secrets inside .NET Application Folders

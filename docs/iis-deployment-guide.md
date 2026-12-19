@@ -214,12 +214,51 @@ For production hosts where private keys should reside in the Windows CNG/Crypto 
     -AppPoolName "WebfrontNet10Pool" `
     -Port 8085 `
     -PublishPath "C:\inetpub\wwwroot\WebfrontNet10" `
-    -VaultMode DirectMtls
+    -VaultMode DirectMtls `
+    -CertSource File `
+    -CertThumbprint "<THUMBPRINT>" `
+    -VaultAddress "https://localhost:8200"
 ```
+
+> `-CertSource` (`File` | `WindowsStore`, default `File`), `-CertThumbprint` (default `""`), and `-VaultAddress` (default `"https://localhost:8200"`) are optional and written into `appsettings.Production.json` under `Vault`.
 
 ---
 
-## 6. Troubleshooting
+## 6. Dual-Site Real IIS Setup (`:8085` VaultAgent + `:8086` DirectMtls)
+
+For end-to-end verification on real Windows IIS hosting **both** modes side-by-side (including Windows Certificate Store private key ACLs), use the idempotent orchestrator script `scripts/setup-and-deploy-iis-all.ps1`:
+
+| Site Name | AppPool Name | Port | Physical Path | Mode & Certificate Config |
+|---|---|---|---|---|
+| `WebfrontNet10-Agent` | `WebfrontNet10AgentPool` | `8085` | `C:\inetpub\wwwroot\WebfrontNet10-Agent` | `VaultAgent` (reads `vault\agent\appsettings.vault.json` rendered continuously by `tools\vault.exe` `1.21.4`) |
+| `WebfrontNet10-DirectMtls` | `WebfrontNet10DirectPool` | `8086` | `C:\inetpub\wwwroot\WebfrontNet10-DirectMtls` | `DirectMtls` (`CertSource=File` + `CertThumbprint` populated from `LocalMachine\My` and Read ACL granted to `IIS AppPool\WebfrontNet10DirectPool` so both `.pfx` and **Windows Store** live test buttons work) |
+
+### 6.1 Dry-Run Prerequisite Report & Execution Plan (No Admin Required)
+```powershell
+.\scripts\setup-and-deploy-iis-all.ps1 -DryRun
+```
+
+This safely inspects Administrator elevation, `W3SVC` / `appcmd.exe`, `AspNetCoreModuleV2` (`aspnetcorev2.dll`), `.NET 10` ASP.NET Core runtime, `tools\vault.exe`, Vault Server seal status, `certs\webfront-net10.pfx` + `certs\root-ca.crt`, `LocalMachine\My` / `LocalMachine\Root`, `nssm.exe`, and `winget.exe`, then prints the full 7-step plan without modifying the host.
+
+### 6.2 Full Automated Setup, Deployment & Live Verification (Elevated PowerShell)
+Ensure Docker Vault is running and bootstrapped (`docker compose up -d; .\scripts\bootstrap-vault.ps1`), then run in an **Administrator** PowerShell prompt:
+
+```powershell
+.\scripts\setup-and-deploy-iis-all.ps1
+```
+
+What the script automates idempotently:
+1. **Prerequisites check** (requires Administrator elevation in live mode).
+2. **IIS features**: installs `IIS-WebServerRole` and management/ASP.NET features via `Enable-WindowsOptionalFeature` if `W3SVC` or `appcmd.exe` is missing.
+3. **.NET 10 Hosting Bundle (`AspNetCoreModuleV2`)**: installs `Microsoft.DotNet.HostingBundle.10` via `winget` if `aspnetcorev2.dll` is missing, restarts `WAS` & `W3SVC`, and verifies `aspnetcorev2.dll`.
+4. **Continuous Vault Agent (`1.21.4`)**: ensures `tools\vault.exe` is installed and Vault is unsealed, installs/detects `nssm.exe` to register `WebfrontVaultAgent` as a continuous Windows Service (or falls back to a `SYSTEM` Scheduled Task `WebfrontVaultAgent` with `AtStartup`, `RestartCount=3`, `ExecutionTimeLimit=PT0S` if `nssm.exe` is unavailable), and waits up to 20s for a freshly rendered `vault\agent\appsettings.vault.json`.
+5. **IIS Site 1 (`:8085`)**: deploys `WebfrontNet10-Agent` (`VaultAgent` mode) via `scripts/deploy-iis.ps1`.
+6. **Certificate Store + IIS Site 2 (`:8086`) + Key ACL**: imports `certs\webfront-net10.pfx` (`Password = "changeit"`) into `Cert:\LocalMachine\My` (and `certs\root-ca.crt` into `Cert:\LocalMachine\Root` if missing), deploys `WebfrontNet10-DirectMtls` (`DirectMtls` mode with `CertThumbprint`) via `scripts/deploy-iis.ps1`, and grants Read-only private key ACL (`icacls.exe "<KeyFile>" /grant "IIS AppPool\WebfrontNet10DirectPool:R"`).
+7. **Live HTTP & Antiforgery Verification**: verifies `Server: Microsoft-IIS` and `/api/status` JSON on both `:8085` (`VaultAgent`, `Pass`, `directVaultApiCalled=false`) and `:8086` (`DirectMtls`, `Pass`, `directVaultApiCalled=true`), and runs antiforgery-protected POST checks (`InspectAgentFile` on `:8085`; `TestDirectAuthorized`, `TestDirectUnauthorized`, `TestDirectNoCert`, `TestDirectWindowsStore` on `:8086`).
+
+---
+
+## 7. Troubleshooting
 
 | Symptom / Error | Likely Cause | Resolution |
 |---|---|---|
