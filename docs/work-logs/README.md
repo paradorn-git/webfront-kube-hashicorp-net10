@@ -1,0 +1,14 @@
+# Work Logs & Learning Repository
+
+โฟลเดอร์นี้ใช้เก็บประวัติการทำงานทุกงานในโปรเจกต์ ตามกฎใน [AGENTS.md](../../AGENTS.md) และขั้นตอนใน [task-governance](../../.agents/skills/task-governance/SKILL.md)
+
+## Naming Convention
+- รูปแบบ `log_id`: `LOG-YYYYMMDD-NNN` (เช่น `LOG-20261219-001`)
+- ชื่อไฟล์: `<log_id>-<short-slug>.md`
+- Template: [_template.md](./_template.md)
+
+## Work Log Index
+
+| log_id | Date | Title | Status | File |
+| :--- | :--- | :--- | :--- | :--- |
+| `LOG-20261219-001` | 2026-12-19 | Setup Task Governance Rules & Workflow | Pending Approval | [LOG-20261219-001-setup-task-governance.md](./LOG-20261219-001-setup-task-governance.md) |

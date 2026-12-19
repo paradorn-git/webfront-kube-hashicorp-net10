@@ -1,0 +1,265 @@
+{
+  "schema_version": 1,
+  "diagram_type": "dataflow",
+  "meta": {
+    "title": "Data Flow การยืนยันตัวตนและดึง Secret (Webfront .NET 10 ↔ Vault 1.21.4)",
+    "locale": "th",
+    "output": "docs/diagrams/webfront-vault-dataflow.html",
+    "quality_profile": "showcase"
+  },
+  "stages": [
+    { "label": "1. แหล่งตั้งต้น" },
+    { "label": "2. ตัวส่งคำขอ" },
+    { "label": "3. ตรวจสิทธิ์ Vault" },
+    { "label": "4. ประกอบ Config" },
+    { "label": "5. หน้าเว็บ IIS" }
+  ],
+  "nodes": [
+    {
+      "id": "client_cert",
+      "type": "security",
+      "icon": "key",
+      "label": "Client Cert",
+      "sublabel": ".pfx / Cert Store",
+      "stage": 0,
+      "tag": "1 Service/Cert",
+      "detail": "Client Cert ของ Service (CN=webfront-net10.iis.local) หรือ Unauthorized Cert สำหรับทดสอบกรณี Auth ไม่ผ่าน"
+    },
+    {
+      "id": "base_cfg",
+      "type": "database",
+      "icon": "doc",
+      "label": "appsettings.json",
+      "sublabel": "ค่าว่าง + Dev",
+      "stage": 0,
+      "tag": "Default",
+      "detail": "ค่าเริ่มต้นว่าง (VaultSecretMessage = \"\") และค่า Local Dev จาก appsettings.Development.json หรือ user-secrets"
+    },
+    {
+      "id": "vault_agent",
+      "type": "backend",
+      "icon": "sync",
+      "label": "Vault Agent",
+      "sublabel": "Mode 1 (vault.exe)",
+      "stage": 1,
+      "tag": "Windows Host",
+      "detail": "รันบน Windows Host / Windows Service ใช้ Client Cert ยืนยันตัวตนกับ Vault แทนตัวแอป .NET 10"
+    },
+    {
+      "id": "direct_client",
+      "type": "backend",
+      "icon": "backend",
+      "label": "Direct HttpClient",
+      "sublabel": "Mode 2 (.NET 10)",
+      "stage": 1,
+      "tag": "mTLS",
+      "detail": "Native .NET 10 HttpClient โหลด Client Cert จากไฟล์ .pfx หรือ Windows Cert Store (LocalMachine\\My) ยิงตรงเข้า Vault"
+    },
+    {
+      "id": "local_dev",
+      "type": "backend",
+      "icon": "terminal",
+      "label": "Local Dev Mode",
+      "sublabel": "Vault:Mode=Local",
+      "stage": 1,
+      "tag": "No Vault",
+      "detail": "โหมดพัฒนาในเครื่อง ใช้ค่าจาก appsettings.Development.json โดยไม่ต้องเปิด Docker หรือ Vault"
+    },
+    {
+      "id": "vault_gate",
+      "type": "security",
+      "icon": "lock",
+      "label": "Vault auth/cert",
+      "sublabel": "ตรวจ CA + CN",
+      "stage": 2,
+      "tag": "Policy Gate",
+      "detail": "Vault 1.21.4 ตรวจลายเซ็น Client Cert กับ Root CA และเช็ก allowed_common_names เพื่อออก Vault Token ตาม Least-Privilege Policy"
+    },
+    {
+      "id": "vault_kv",
+      "type": "database",
+      "icon": "database",
+      "label": "Vault KV v2",
+      "sublabel": "File/Raft Store",
+      "stage": 2,
+      "tag": "Secret",
+      "detail": "อ่าน Secret Key/Value จาก path secret/data/webfront-net10 เมื่อ Token มีสิทธิ์ตาม Policy"
+    },
+    {
+      "id": "auth_reject",
+      "type": "security",
+      "icon": "failure",
+      "label": "Auth ปฏิเสธ",
+      "sublabel": "403 / TLS Error",
+      "stage": 2,
+      "tag": "Fail Path",
+      "detail": "ปฏิเสธคำขอเมื่อไม่มี Cert, ใช้ Unauthorized Cert, CA ไม่ตรง หรือ Vault ไม่พร้อมใช้งาน"
+    },
+    {
+      "id": "vault_json",
+      "type": "database",
+      "icon": "doc",
+      "label": "vault.json",
+      "sublabel": "reloadOnChange",
+      "stage": 3,
+      "tag": "Mode 1 File",
+      "detail": "ไฟล์ appsettings.vault.json ที่ Vault Agent render ให้ IIS AppPool อ่านอัตโนมัติเมื่อไฟล์เปลี่ยน"
+    },
+    {
+      "id": "app_config",
+      "type": "backend",
+      "icon": "server",
+      "label": "IConfiguration",
+      "sublabel": "Startup + Live",
+      "stage": 3,
+      "tag": ".NET 10",
+      "detail": "รวมค่าจาก appsettings.json กับ Secret ที่ได้จาก Vault (หาก Auth ผ่านจะทับค่าว่าง หากไม่ผ่านจะ Fallback เป็นค่าว่างโดยไม่ crash)"
+    },
+    {
+      "id": "ui_pass",
+      "type": "frontend",
+      "icon": "success",
+      "label": "แสดงค่า Secret",
+      "sublabel": "Auth ผ่าน (Vault)",
+      "stage": 4,
+      "tag": "Pass",
+      "detail": "หน้า Razor Pages Dashboard แสดงค่าว่างเดิมคู่กับค่า Secret จริงที่ได้จาก HashiCorp Vault พร้อมสถานะ Auth Pass"
+    },
+    {
+      "id": "ui_fallback",
+      "type": "frontend",
+      "icon": "eye",
+      "label": "แสดงค่าว่างเดิม",
+      "sublabel": "Fail / Local Dev",
+      "stage": 4,
+      "tag": "Fallback",
+      "detail": "หน้า Dashboard แสดงค่าว่างจาก appsettings.json พร้อม Error Trace เมื่อ Auth ไม่ผ่าน หรือแสดงค่า Local Dev เมื่อรันโหมดพัฒนา"
+    }
+  ],
+  "flows": [
+    {
+      "id": "cert_to_agent",
+      "from": "client_cert",
+      "to": "vault_agent",
+      "label": "Client Cert",
+      "variant": "security"
+    },
+    {
+      "id": "cert_to_direct",
+      "from": "client_cert",
+      "to": "direct_client",
+      "label": ".pfx / Store",
+      "variant": "security"
+    },
+    {
+      "id": "base_to_local",
+      "from": "base_cfg",
+      "to": "local_dev",
+      "label": "ค่าว่าง / Dev",
+      "variant": "default"
+    },
+    {
+      "id": "agent_to_gate",
+      "from": "vault_agent",
+      "to": "vault_gate",
+      "label": "mTLS Login",
+      "variant": "emphasis"
+    },
+    {
+      "id": "direct_to_gate",
+      "from": "direct_client",
+      "to": "vault_gate",
+      "label": "Direct mTLS",
+      "variant": "security"
+    },
+    {
+      "id": "gate_to_kv",
+      "from": "vault_gate",
+      "to": "vault_kv",
+      "label": "Token ผ่าน",
+      "variant": "emphasis"
+    },
+    {
+      "id": "gate_to_reject",
+      "from": "vault_gate",
+      "to": "auth_reject",
+      "label": "CA/CN ผิด",
+      "variant": "security"
+    },
+    {
+      "id": "kv_to_file",
+      "from": "vault_kv",
+      "to": "vault_json",
+      "label": "Render JSON",
+      "variant": "emphasis"
+    },
+    {
+      "id": "kv_to_config",
+      "from": "vault_kv",
+      "to": "app_config",
+      "label": "Mode 2 Secret",
+      "variant": "dashed"
+    },
+    {
+      "id": "file_to_config",
+      "from": "vault_json",
+      "to": "app_config",
+      "label": "Auto Reload",
+      "variant": "emphasis"
+    },
+    {
+      "id": "reject_to_config",
+      "from": "auth_reject",
+      "to": "app_config",
+      "label": "Fallback ว่าง",
+      "variant": "security"
+    },
+    {
+      "id": "local_to_config",
+      "from": "local_dev",
+      "to": "app_config",
+      "label": "Dev Config",
+      "variant": "dashed"
+    },
+    {
+      "id": "config_to_pass",
+      "from": "app_config",
+      "to": "ui_pass",
+      "label": "Secret Value",
+      "variant": "emphasis"
+    },
+    {
+      "id": "config_to_fallback",
+      "from": "app_config",
+      "to": "ui_fallback",
+      "label": "ค่าว่าง + Trace",
+      "variant": "default"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "เส้นทางหลัก (Mode 1: Vault Agent)",
+      "items": [
+        "Client Cert → Vault Agent → Vault auth/cert → KV v2 → Render appsettings.vault.json → IConfiguration → Dashboard (Pass)",
+        "แอป .NET 10 ไม่ยิง Vault API เอง และรับค่าอัปเดตอัตโนมัติผ่าน reloadOnChange"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "กรณี Authen ไม่ผ่าน (Fail-Safe)",
+      "items": [
+        "หากใช้ Unauthorized Cert, ไม่มี Cert หรือ Vault Agent หยุดทำงาน แอปไม่ crash",
+        "ระบบ Fallback กลับไปใช้ค่าว่างจาก appsettings.json และแสดง HTTP/TLS Error Trace บนหน้าเว็บ"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Mode 2 & Local Dev",
+      "items": [
+        "Mode 2 (Direct mTLS) ดึง Secret จาก KV v2 เข้า IConfiguration โดยตรง รองรับทั้ง .pfx และ Windows Cert Store",
+        "Local Dev Mode ข้ามขั้นตอน Vault ทั้งหมดเพื่อให้ dotnet run ที่เครื่องพัฒนาได้ทันที"
+      ]
+    }
+  ]
+}

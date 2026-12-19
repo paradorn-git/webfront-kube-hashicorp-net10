@@ -424,3 +424,36 @@ FodyWeavers.xsd
 
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
+
+# ==============================================================================
+# Webfront .NET 10 + HashiCorp Vault POC: Secrets, PKI, Vault State & Artifacts
+# ==============================================================================
+
+# Generated PKI & Client/Server Certificates
+certs/*.key
+certs/*.pem
+certs/*.crt
+certs/*.csr
+certs/*.srl
+certs/*.pfx
+certs/*.p12
+
+# HashiCorp Vault Server Runtime State, Init Keys, Logs & Agent Artifacts
+vault/data/
+vault/init/
+vault/logs/
+vault/agent/rendered/
+vault/agent/appsettings.vault.json
+vault/agent/token
+vault/agent/vault-agent.runtime.hcl
+
+# Downloaded Vault Agent Binaries & Archives
+tools/vault.exe
+tools/*.zip
+
+# Rendered Vault Secrets inside .NET Application Folders
+src/**/appsettings.vault.json
+
+# IIS Publish Output
+out/
+

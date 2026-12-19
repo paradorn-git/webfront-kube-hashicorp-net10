@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "438543ae-c533-46da-8019-6f13e9bde532",
+  "status": "current",
+  "command": "deliver",
+  "type": "dataflow",
+  "input": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\webfront-vault-dataflow.json",
+  "output": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\webfront-vault-dataflow.html",
+  "specification": {
+    "sha256": "579e33310ef2b6e911ef759509c53fc353c968a575cda2a156fe0c28da6f95b0",
+    "bytes": 9199
+  },
+  "artifact": {
+    "sha256": "0d73c977ba361dfbd49b9249755e58f70587e0cf253e98d0555fca4775ef119d",
+    "bytes": 1257610
+  }
+}
