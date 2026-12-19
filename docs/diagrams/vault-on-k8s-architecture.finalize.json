@@ -1,0 +1,1248 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "architecture",
+  "quality": "showcase",
+  "startedAt": "2026-12-19T08:09:37.545Z",
+  "specification": {
+    "path": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\vault-on-k8s-architecture.json",
+    "sha256": "3da7911fec312d5eab2c8a65546f929ecb5cd30d833eafae228ff1ccea6e543e",
+    "bytes": 11429
+  },
+  "artifact": {
+    "path": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\vault-on-k8s-architecture.html",
+    "sha256": "447c2182a0b8aa8b2067c9a09ebe1ddbfc3a3581f95411dbc8811259c7caec07",
+    "bytes": 1281805
+  },
+  "stages": {
+    "validate": {
+      "status": "pass",
+      "exitCode": 0,
+      "durationMs": null,
+      "execution": "embedded-in-deliver",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "D:\\Github\\Webfront-Net10\\.agents\\skills\\archify\\bin\\archify.mjs",
+        "deliver",
+        "architecture",
+        "D:\\Github\\Webfront-Net10\\docs\\diagrams\\vault-on-k8s-architecture.json",
+        "D:\\Github\\Webfront-Net10\\docs\\diagrams\\vault-on-k8s-architecture.html",
+        "--quality",
+        "showcase",
+        "--json"
+      ],
+      "receipt": {
+        "schemaVersion": 1,
+        "ok": true,
+        "command": "validate",
+        "specification": {
+          "sha256": "3da7911fec312d5eab2c8a65546f929ecb5cd30d833eafae228ff1ccea6e543e",
+          "bytes": 11429
+        },
+        "validation": {
+          "checksPassed": 9,
+          "checkCount": 9,
+          "compositionProfile": "showcase",
+          "compositionStatus": "pass",
+          "errors": 0,
+          "warnings": 0
+        }
+      }
+    },
+    "deliver": {
+      "status": "pass",
+      "exitCode": 0,
+      "durationMs": 16660,
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "D:\\Github\\Webfront-Net10\\.agents\\skills\\archify\\bin\\archify.mjs",
+        "deliver",
+        "architecture",
+        "D:\\Github\\Webfront-Net10\\docs\\diagrams\\vault-on-k8s-architecture.json",
+        "D:\\Github\\Webfront-Net10\\docs\\diagrams\\vault-on-k8s-architecture.html",
+        "--quality",
+        "showcase",
+        "--json"
+      ],
+      "receipt": {
+        "schemaVersion": 1,
+        "receiptId": "52531549-ce79-445c-949b-5cb2fd7f9bae",
+        "ok": true,
+        "command": "deliver",
+        "type": "architecture",
+        "input": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\vault-on-k8s-architecture.json",
+        "output": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\vault-on-k8s-architecture.html",
+        "specification": {
+          "sha256": "3da7911fec312d5eab2c8a65546f929ecb5cd30d833eafae228ff1ccea6e543e",
+          "bytes": 11429
+        },
+        "artifact": {
+          "sha256": "447c2182a0b8aa8b2067c9a09ebe1ddbfc3a3581f95411dbc8811259c7caec07",
+          "bytes": 1281805
+        },
+        "validation": {
+          "checksPassed": 9,
+          "checkCount": 9,
+          "compositionProfile": "showcase",
+          "compositionStatus": "pass",
+          "errors": 0,
+          "warnings": 0
+        },
+        "update": {
+          "status": "unavailable",
+          "installedVersion": null,
+          "availableVersion": null,
+          "releaseNotes": null,
+          "checkedAt": null,
+          "source": null,
+          "noticeRequired": false,
+          "noticeText": null,
+          "reason": "disabled"
+        }
+      }
+    },
+    "check": {
+      "status": "pass",
+      "exitCode": 0,
+      "durationMs": 170,
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "D:\\Github\\Webfront-Net10\\.agents\\skills\\archify\\bin\\archify.mjs",
+        "check",
+        "D:\\Github\\Webfront-Net10\\docs\\diagrams\\vault-on-k8s-architecture.html",
+        "--require-provenance"
+      ],
+      "receipt": {
+        "ok": true,
+        "file": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\vault-on-k8s-architecture.html",
+        "artifact": {
+          "sha256": "447c2182a0b8aa8b2067c9a09ebe1ddbfc3a3581f95411dbc8811259c7caec07",
+          "bytes": 1281805
+        },
+        "checks": [
+          {
+            "name": "single_svg",
+            "ok": true,
+            "details": [
+              "found 1 <svg> block(s)"
+            ]
+          },
+          {
+            "name": "finite_svg",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "orthogonal_arrows",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "label_route_clearance",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "relationship_crossings",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "relationship_corridors",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "container_border_runs",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "route_rhythm",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "legend_clearance",
+            "ok": true,
+            "details": []
+          }
+        ],
+        "composition": {
+          "schemaVersion": 1,
+          "profile": "showcase",
+          "status": "pass",
+          "summary": {
+            "errors": 0,
+            "warnings": 0
+          },
+          "metrics": {
+            "properCrossings": 0,
+            "resolvedCrossovers": 0,
+            "ambiguousCorridors": 0,
+            "arrowheadCollisions": 0,
+            "containerBorderRuns": 0,
+            "labelRouteClearanceIssues": 0,
+            "labelCanvasOverflowIssues": 0,
+            "minLabelRouteClearance": 10.5,
+            "desktopReadabilityIssues": 0,
+            "viewportHeightIssues": 0,
+            "minProjectedNodeTextPx": 7.971428571428572,
+            "maxBends": 3,
+            "routesOverSuggestedBends": 4,
+            "maxStretch": 7.901,
+            "routesOverSuggestedStretch": 12,
+            "minSegmentPx": 9,
+            "minInteriorSegmentPx": 65.5,
+            "shortSegmentCount": 1,
+            "shortEndpointSegmentCount": 1,
+            "shortInteriorSegmentCount": 0,
+            "microSegmentCount": 0
+          },
+          "suggestedLimits": {
+            "bendsPerRelationship": 2,
+            "stretch": 1.35,
+            "segmentPx": 16,
+            "microSegmentPx": 8
+          },
+          "routeReview": {
+            "crossings": [],
+            "detours": [
+              {
+                "relationship": {
+                  "id": "ca_sign_iis",
+                  "from": "root_ca",
+                  "to": "iis_prereq",
+                  "label": "เซ็น Client Cert",
+                  "collectionIndex": 0,
+                  "artifactIndex": 1
+                },
+                "bends": 3,
+                "stretch": 3.163
+              },
+              {
+                "relationship": {
+                  "id": "cert_to_agent",
+                  "from": "iis_prereq",
+                  "to": "vault_agent_win",
+                  "label": "Client Cert + ACL",
+                  "collectionIndex": 2,
+                  "artifactIndex": 3
+                },
+                "bends": 3,
+                "stretch": 3.961
+              },
+              {
+                "relationship": {
+                  "id": "cert_to_direct",
+                  "from": "iis_prereq",
+                  "to": "iis_app_direct",
+                  "label": "PFX / LocalMachine\\My",
+                  "collectionIndex": 3,
+                  "artifactIndex": 4
+                },
+                "bends": 2,
+                "stretch": 1.976,
+                "directCorridorBlockers": [
+                  {
+                    "id": "vault_agent_win",
+                    "label": "Vault Agent (IIS)",
+                    "box": [
+                      280,
+                      459.5,
+                      240,
+                      66
+                    ]
+                  },
+                  {
+                    "id": "iis_app_agent",
+                    "label": "IIS App (Mode 1 Agent)",
+                    "box": [
+                      280,
+                      558,
+                      240,
+                      66
+                    ]
+                  },
+                  {
+                    "id": "appsettings_fallback",
+                    "label": "appsettings.json",
+                    "box": [
+                      280,
+                      667.5,
+                      240,
+                      66
+                    ]
+                  }
+                ]
+              },
+              {
+                "relationship": {
+                  "id": "agent_render_app",
+                  "from": "vault_agent_win",
+                  "to": "iis_app_agent",
+                  "label": "render appsettings.vault.json",
+                  "collectionIndex": 4,
+                  "artifactIndex": 5
+                },
+                "bends": 2,
+                "stretch": 6.198
+              },
+              {
+                "relationship": {
+                  "id": "agent_fallback",
+                  "from": "appsettings_fallback",
+                  "to": "iis_app_agent",
+                  "label": "Fallback &quot;&quot;",
+                  "collectionIndex": 5,
+                  "artifactIndex": 6
+                },
+                "bends": 2,
+                "stretch": 7.901
+              },
+              {
+                "relationship": {
+                  "id": "direct_fallback",
+                  "from": "appsettings_fallback",
+                  "to": "iis_app_direct",
+                  "label": "Fallback &quot;&quot; (400/403)",
+                  "collectionIndex": 6,
+                  "artifactIndex": 7
+                },
+                "bends": 2,
+                "stretch": 6.251
+              },
+              {
+                "relationship": {
+                  "id": "svc_to_vault",
+                  "from": "vault_svc",
+                  "to": "vault_server",
+                  "label": "TLS Passthrough :8200",
+                  "collectionIndex": 9,
+                  "artifactIndex": 10
+                },
+                "bends": 2,
+                "stretch": 2.94,
+                "directCorridorBlockers": [
+                  {
+                    "id": "k8s_api",
+                    "label": "K8s API Server :6443",
+                    "box": [
+                      752,
+                      368,
+                      240,
+                      66
+                    ]
+                  }
+                ]
+              },
+              {
+                "relationship": {
+                  "id": "vault_to_storage",
+                  "from": "vault_server",
+                  "to": "vault_storage",
+                  "label": "KV v2 + Policy Read",
+                  "collectionIndex": 10,
+                  "artifactIndex": 11
+                },
+                "bends": 3,
+                "stretch": 3.977
+              },
+              {
+                "relationship": {
+                  "id": "vault_tokenreview",
+                  "from": "vault_server",
+                  "to": "k8s_api",
+                  "label": "TokenReview (Internal)",
+                  "collectionIndex": 11,
+                  "artifactIndex": 12
+                },
+                "bends": 3,
+                "stretch": 4.116
+              },
+              {
+                "relationship": {
+                  "id": "k8s_direct_call",
+                  "from": "k8s_direct_sa",
+                  "to": "vault_svc",
+                  "label": "SA JWT auth/kubernetes",
+                  "collectionIndex": 12,
+                  "artifactIndex": 13
+                },
+                "bends": 2,
+                "stretch": 3.586
+              },
+              {
+                "relationship": {
+                  "id": "k8s_agent_call",
+                  "from": "k8s_agent_pod",
+                  "to": "vault_svc",
+                  "label": "Sidecar auth/kubernetes",
+                  "collectionIndex": 13,
+                  "artifactIndex": 14
+                },
+                "bends": 2,
+                "stretch": 2.662,
+                "directCorridorBlockers": [
+                  {
+                    "id": "k8s_direct_sa",
+                    "label": "K8s Pod (Direct SA)",
+                    "box": [
+                      752,
+                      638,
+                      240,
+                      66
+                    ]
+                  }
+                ]
+              },
+              {
+                "relationship": {
+                  "id": "k8s_unauth_call",
+                  "from": "k8s_unauth_sa",
+                  "to": "vault_svc",
+                  "label": "Unauth SA -&gt; HTTP 403",
+                  "collectionIndex": 14,
+                  "artifactIndex": 15
+                },
+                "bends": 2,
+                "stretch": 2.205,
+                "directCorridorBlockers": [
+                  {
+                    "id": "k8s_direct_sa",
+                    "label": "K8s Pod (Direct SA)",
+                    "box": [
+                      752,
+                      638,
+                      240,
+                      66
+                    ]
+                  },
+                  {
+                    "id": "k8s_agent_pod",
+                    "label": "K8s Pod (Agent Sidecar)",
+                    "box": [
+                      752,
+                      732,
+                      240,
+                      78
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "leadingSpace": {
+            "measured": false,
+            "reviewSuggested": false
+          },
+          "desktopReadability": {
+            "budgetBasis": "legacy-930",
+            "readerContract": "declared-wide-v1",
+            "availableDiagramWidth": 930,
+            "actualBudgetPx": 930,
+            "limit": "legacy",
+            "requestedTargetPx": 10,
+            "requestedTargetMet": false,
+            "hardFloorPx": 6,
+            "hardFloorMet": true,
+            "minimumOwner": {
+              "kind": "boundary",
+              "id": null
+            },
+            "minimumSourceTextPx": 10.8,
+            "minimumProjectedTextPx": 7.971428571428572,
+            "semanticTextCount": 44
+          },
+          "issues": []
+        },
+        "provenance": "current",
+        "deliveryReceiptId": "52531549-ce79-445c-949b-5cb2fd7f9bae"
+      }
+    },
+    "browser-check": {
+      "status": "pass",
+      "exitCode": 0,
+      "durationMs": 1688,
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "D:\\Github\\Webfront-Net10\\.agents\\skills\\archify\\bin\\archify.mjs",
+        "browser-check",
+        "D:\\Github\\Webfront-Net10\\docs\\diagrams\\vault-on-k8s-architecture.html",
+        "--json",
+        "--require-provenance"
+      ],
+      "execution": "in-process",
+      "receipt": {
+        "schemaVersion": 1,
+        "ok": true,
+        "command": "browser-check",
+        "evidenceKind": "automated-browser",
+        "status": "pass",
+        "visualReview": "not-requested",
+        "provenance": "current",
+        "deliveryReceiptId": "52531549-ce79-445c-949b-5cb2fd7f9bae",
+        "artifact": {
+          "path": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\vault-on-k8s-architecture.html",
+          "sha256": "447c2182a0b8aa8b2067c9a09ebe1ddbfc3a3581f95411dbc8811259c7caec07",
+          "bytes": 1281805
+        },
+        "state": {
+          "detail": "read",
+          "motion": "still"
+        },
+        "chrome": {
+          "status": "available",
+          "executable": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
+        },
+        "diagnostics": [],
+        "containment": {
+          "status": "pass",
+          "policy": "fit-or-reader-declared-readable-vertical-scroll",
+          "viewports": [
+            {
+              "width": 1440,
+              "height": 900,
+              "theme": "light",
+              "innerWidth": 1440,
+              "innerHeight": 900,
+              "scrollWidth": 1440,
+              "scrollHeight": 1077,
+              "overflowX": false,
+              "overflowY": true,
+              "verticalScrollAccepted": true,
+              "overflowDisposition": "readable-vertical-scroll",
+              "readerLayout": "adaptive",
+              "readerOverflow": "authored",
+              "readerFit": "intrinsic-height",
+              "diagramType": "architecture",
+              "qualityProfile": "showcase",
+              "primaryLabelCollisions": [],
+              "primaryLabelCheckStatus": "checked",
+              "ok": true,
+              "readerWidth": 1197,
+              "diagramWidth": 1167,
+              "pageComposition": {
+                "bodyPaddingPx": 12,
+                "headerPx": 68,
+                "diagramChromePx": 78,
+                "svgPx": 919,
+                "cardsPx": 0,
+                "viewBoxHeight": 992
+              },
+              "viewBoxWidth": 1260,
+              "minimumProjectedNodeTextPx": 10.002857142857144,
+              "minimumProjectedNonEdgeTextPx": 10.002857142857144,
+              "minimumProjectedEdgeTextPx": 10.188095238095238,
+              "minimumProjectedNodeText": "Windows Host + IIS (External Non-K8s)",
+              "minimumProjectedNodeTextDetail": "boundary",
+              "minimumProjectedNodeTextOwner": {
+                "kind": "boundary",
+                "id": null
+              },
+              "minimumRequiredNodeTextPx": 6,
+              "readabilityOk": true,
+              "hasLegend": true,
+              "hasNavigationDock": true,
+              "legendDockIntersectionArea": 0,
+              "dockStageIntersectionArea": 0,
+              "dockStageGap": 10,
+              "requiredDockStageGap": 10,
+              "viewerChromeStageOk": true,
+              "viewerChromeReserve": 54,
+              "viewerChromeActive": true,
+              "viewerChromeOk": true,
+              "resolvedTheme": "light"
+            },
+            {
+              "width": 1600,
+              "height": 1000,
+              "theme": "light",
+              "innerWidth": 1600,
+              "innerHeight": 1000,
+              "scrollWidth": 1600,
+              "scrollHeight": 1143,
+              "overflowX": false,
+              "overflowY": true,
+              "verticalScrollAccepted": true,
+              "overflowDisposition": "readable-vertical-scroll",
+              "readerLayout": "adaptive",
+              "readerOverflow": "authored",
+              "readerFit": "intrinsic-height",
+              "diagramType": "architecture",
+              "qualityProfile": "showcase",
+              "primaryLabelCollisions": [],
+              "primaryLabelCheckStatus": "checked",
+              "ok": true,
+              "readerWidth": 1197,
+              "diagramWidth": 1167,
+              "pageComposition": {
+                "bodyPaddingPx": 64,
+                "headerPx": 76,
+                "diagramChromePx": 84,
+                "svgPx": 919,
+                "cardsPx": 0,
+                "viewBoxHeight": 992
+              },
+              "viewBoxWidth": 1260,
+              "minimumProjectedNodeTextPx": 10.002857142857144,
+              "minimumProjectedNonEdgeTextPx": 10.002857142857144,
+              "minimumProjectedEdgeTextPx": 10.188095238095238,
+              "minimumProjectedNodeText": "Windows Host + IIS (External Non-K8s)",
+              "minimumProjectedNodeTextDetail": "boundary",
+              "minimumProjectedNodeTextOwner": {
+                "kind": "boundary",
+                "id": null
+              },
+              "minimumRequiredNodeTextPx": 6,
+              "readabilityOk": true,
+              "hasLegend": true,
+              "hasNavigationDock": true,
+              "legendDockIntersectionArea": 0,
+              "dockStageIntersectionArea": 0,
+              "dockStageGap": 10,
+              "requiredDockStageGap": 10,
+              "viewerChromeStageOk": true,
+              "viewerChromeReserve": 54,
+              "viewerChromeActive": true,
+              "viewerChromeOk": true,
+              "resolvedTheme": "light"
+            },
+            {
+              "width": 1920,
+              "height": 1080,
+              "theme": "light",
+              "innerWidth": 1920,
+              "innerHeight": 1080,
+              "scrollWidth": 1920,
+              "scrollHeight": 1143,
+              "overflowX": false,
+              "overflowY": true,
+              "verticalScrollAccepted": true,
+              "overflowDisposition": "readable-vertical-scroll",
+              "readerLayout": "adaptive",
+              "readerOverflow": "authored",
+              "readerFit": "intrinsic-height",
+              "diagramType": "architecture",
+              "qualityProfile": "showcase",
+              "primaryLabelCollisions": [],
+              "primaryLabelCheckStatus": "checked",
+              "ok": true,
+              "readerWidth": 1197,
+              "diagramWidth": 1167,
+              "pageComposition": {
+                "bodyPaddingPx": 64,
+                "headerPx": 76,
+                "diagramChromePx": 84,
+                "svgPx": 919,
+                "cardsPx": 0,
+                "viewBoxHeight": 992
+              },
+              "viewBoxWidth": 1260,
+              "minimumProjectedNodeTextPx": 10.002857142857144,
+              "minimumProjectedNonEdgeTextPx": 10.002857142857144,
+              "minimumProjectedEdgeTextPx": 10.188095238095238,
+              "minimumProjectedNodeText": "Windows Host + IIS (External Non-K8s)",
+              "minimumProjectedNodeTextDetail": "boundary",
+              "minimumProjectedNodeTextOwner": {
+                "kind": "boundary",
+                "id": null
+              },
+              "minimumRequiredNodeTextPx": 6,
+              "readabilityOk": true,
+              "hasLegend": true,
+              "hasNavigationDock": true,
+              "legendDockIntersectionArea": 0,
+              "dockStageIntersectionArea": 0,
+              "dockStageGap": 10,
+              "requiredDockStageGap": 10,
+              "viewerChromeStageOk": true,
+              "viewerChromeReserve": 54,
+              "viewerChromeActive": true,
+              "viewerChromeOk": true,
+              "resolvedTheme": "light"
+            },
+            {
+              "width": 2048,
+              "height": 1320,
+              "theme": "light",
+              "innerWidth": 2048,
+              "innerHeight": 1320,
+              "scrollWidth": 2048,
+              "scrollHeight": 1320,
+              "overflowX": false,
+              "overflowY": false,
+              "verticalScrollAccepted": false,
+              "overflowDisposition": "contained",
+              "readerLayout": "adaptive",
+              "readerOverflow": null,
+              "readerFit": "intrinsic-height",
+              "diagramType": "architecture",
+              "qualityProfile": "showcase",
+              "primaryLabelCollisions": [],
+              "primaryLabelCheckStatus": "checked",
+              "ok": true,
+              "readerWidth": 1404,
+              "diagramWidth": 1354,
+              "pageComposition": {
+                "bodyPaddingPx": 64,
+                "headerPx": 84,
+                "diagramChromePx": 94,
+                "svgPx": 1066,
+                "cardsPx": 0,
+                "viewBoxHeight": 992
+              },
+              "viewBoxWidth": 1260,
+              "minimumProjectedNodeTextPx": 10.8,
+              "minimumProjectedNonEdgeTextPx": 10.8,
+              "minimumProjectedEdgeTextPx": 11,
+              "minimumProjectedNodeText": "Windows Host + IIS (External Non-K8s)",
+              "minimumProjectedNodeTextDetail": "boundary",
+              "minimumProjectedNodeTextOwner": {
+                "kind": "boundary",
+                "id": null
+              },
+              "minimumRequiredNodeTextPx": 6,
+              "readabilityOk": true,
+              "hasLegend": true,
+              "hasNavigationDock": true,
+              "legendDockIntersectionArea": 0,
+              "dockStageIntersectionArea": 0,
+              "dockStageGap": 10,
+              "requiredDockStageGap": 10,
+              "viewerChromeStageOk": true,
+              "viewerChromeReserve": 44,
+              "viewerChromeActive": true,
+              "viewerChromeOk": true,
+              "resolvedTheme": "light"
+            }
+          ]
+        },
+        "themeStates": {
+          "status": "pass",
+          "viewports": [
+            {
+              "width": 1440,
+              "height": 900,
+              "requestedTheme": "light",
+              "resolvedTheme": "light",
+              "ok": true
+            },
+            {
+              "width": 1600,
+              "height": 1000,
+              "requestedTheme": "light",
+              "resolvedTheme": "light",
+              "ok": true
+            },
+            {
+              "width": 1920,
+              "height": 1080,
+              "requestedTheme": "light",
+              "resolvedTheme": "light",
+              "ok": true
+            },
+            {
+              "width": 2048,
+              "height": 1320,
+              "requestedTheme": "light",
+              "resolvedTheme": "light",
+              "ok": true
+            },
+            {
+              "width": 1440,
+              "height": 900,
+              "requestedTheme": "dark",
+              "resolvedTheme": "dark",
+              "ok": true
+            },
+            {
+              "width": 2048,
+              "height": 1320,
+              "requestedTheme": "dark",
+              "resolvedTheme": "dark",
+              "ok": true
+            }
+          ]
+        },
+        "readability": {
+          "status": "pass",
+          "minimumProjectedNodeTextPx": 6,
+          "viewports": [
+            {
+              "width": 1440,
+              "height": 900,
+              "theme": "light",
+              "innerWidth": 1440,
+              "innerHeight": 900,
+              "scrollWidth": 1440,
+              "scrollHeight": 1077,
+              "overflowX": false,
+              "overflowY": true,
+              "verticalScrollAccepted": true,
+              "overflowDisposition": "readable-vertical-scroll",
+              "readerLayout": "adaptive",
+              "readerOverflow": "authored",
+              "readerFit": "intrinsic-height",
+              "diagramType": "architecture",
+              "qualityProfile": "showcase",
+              "primaryLabelCollisions": [],
+              "primaryLabelCheckStatus": "checked",
+              "ok": true,
+              "readerWidth": 1197,
+              "diagramWidth": 1167,
+              "pageComposition": {
+                "bodyPaddingPx": 12,
+                "headerPx": 68,
+                "diagramChromePx": 78,
+                "svgPx": 919,
+                "cardsPx": 0,
+                "viewBoxHeight": 992
+              },
+              "viewBoxWidth": 1260,
+              "minimumProjectedNodeTextPx": 10.002857142857144,
+              "minimumProjectedNonEdgeTextPx": 10.002857142857144,
+              "minimumProjectedEdgeTextPx": 10.188095238095238,
+              "minimumProjectedNodeText": "Windows Host + IIS (External Non-K8s)",
+              "minimumProjectedNodeTextDetail": "boundary",
+              "minimumProjectedNodeTextOwner": {
+                "kind": "boundary",
+                "id": null
+              },
+              "minimumRequiredNodeTextPx": 6,
+              "readabilityOk": true,
+              "hasLegend": true,
+              "hasNavigationDock": true,
+              "legendDockIntersectionArea": 0,
+              "dockStageIntersectionArea": 0,
+              "dockStageGap": 10,
+              "requiredDockStageGap": 10,
+              "viewerChromeStageOk": true,
+              "viewerChromeReserve": 54,
+              "viewerChromeActive": true,
+              "viewerChromeOk": true,
+              "resolvedTheme": "light"
+            },
+            {
+              "width": 1600,
+              "height": 1000,
+              "theme": "light",
+              "innerWidth": 1600,
+              "innerHeight": 1000,
+              "scrollWidth": 1600,
+              "scrollHeight": 1143,
+              "overflowX": false,
+              "overflowY": true,
+              "verticalScrollAccepted": true,
+              "overflowDisposition": "readable-vertical-scroll",
+              "readerLayout": "adaptive",
+              "readerOverflow": "authored",
+              "readerFit": "intrinsic-height",
+              "diagramType": "architecture",
+              "qualityProfile": "showcase",
+              "primaryLabelCollisions": [],
+              "primaryLabelCheckStatus": "checked",
+              "ok": true,
+              "readerWidth": 1197,
+              "diagramWidth": 1167,
+              "pageComposition": {
+                "bodyPaddingPx": 64,
+                "headerPx": 76,
+                "diagramChromePx": 84,
+                "svgPx": 919,
+                "cardsPx": 0,
+                "viewBoxHeight": 992
+              },
+              "viewBoxWidth": 1260,
+              "minimumProjectedNodeTextPx": 10.002857142857144,
+              "minimumProjectedNonEdgeTextPx": 10.002857142857144,
+              "minimumProjectedEdgeTextPx": 10.188095238095238,
+              "minimumProjectedNodeText": "Windows Host + IIS (External Non-K8s)",
+              "minimumProjectedNodeTextDetail": "boundary",
+              "minimumProjectedNodeTextOwner": {
+                "kind": "boundary",
+                "id": null
+              },
+              "minimumRequiredNodeTextPx": 6,
+              "readabilityOk": true,
+              "hasLegend": true,
+              "hasNavigationDock": true,
+              "legendDockIntersectionArea": 0,
+              "dockStageIntersectionArea": 0,
+              "dockStageGap": 10,
+              "requiredDockStageGap": 10,
+              "viewerChromeStageOk": true,
+              "viewerChromeReserve": 54,
+              "viewerChromeActive": true,
+              "viewerChromeOk": true,
+              "resolvedTheme": "light"
+            },
+            {
+              "width": 1920,
+              "height": 1080,
+              "theme": "light",
+              "innerWidth": 1920,
+              "innerHeight": 1080,
+              "scrollWidth": 1920,
+              "scrollHeight": 1143,
+              "overflowX": false,
+              "overflowY": true,
+              "verticalScrollAccepted": true,
+              "overflowDisposition": "readable-vertical-scroll",
+              "readerLayout": "adaptive",
+              "readerOverflow": "authored",
+              "readerFit": "intrinsic-height",
+              "diagramType": "architecture",
+              "qualityProfile": "showcase",
+              "primaryLabelCollisions": [],
+              "primaryLabelCheckStatus": "checked",
+              "ok": true,
+              "readerWidth": 1197,
+              "diagramWidth": 1167,
+              "pageComposition": {
+                "bodyPaddingPx": 64,
+                "headerPx": 76,
+                "diagramChromePx": 84,
+                "svgPx": 919,
+                "cardsPx": 0,
+                "viewBoxHeight": 992
+              },
+              "viewBoxWidth": 1260,
+              "minimumProjectedNodeTextPx": 10.002857142857144,
+              "minimumProjectedNonEdgeTextPx": 10.002857142857144,
+              "minimumProjectedEdgeTextPx": 10.188095238095238,
+              "minimumProjectedNodeText": "Windows Host + IIS (External Non-K8s)",
+              "minimumProjectedNodeTextDetail": "boundary",
+              "minimumProjectedNodeTextOwner": {
+                "kind": "boundary",
+                "id": null
+              },
+              "minimumRequiredNodeTextPx": 6,
+              "readabilityOk": true,
+              "hasLegend": true,
+              "hasNavigationDock": true,
+              "legendDockIntersectionArea": 0,
+              "dockStageIntersectionArea": 0,
+              "dockStageGap": 10,
+              "requiredDockStageGap": 10,
+              "viewerChromeStageOk": true,
+              "viewerChromeReserve": 54,
+              "viewerChromeActive": true,
+              "viewerChromeOk": true,
+              "resolvedTheme": "light"
+            },
+            {
+              "width": 2048,
+              "height": 1320,
+              "theme": "light",
+              "innerWidth": 2048,
+              "innerHeight": 1320,
+              "scrollWidth": 2048,
+              "scrollHeight": 1320,
+              "overflowX": false,
+              "overflowY": false,
+              "verticalScrollAccepted": false,
+              "overflowDisposition": "contained",
+              "readerLayout": "adaptive",
+              "readerOverflow": null,
+              "readerFit": "intrinsic-height",
+              "diagramType": "architecture",
+              "qualityProfile": "showcase",
+              "primaryLabelCollisions": [],
+              "primaryLabelCheckStatus": "checked",
+              "ok": true,
+              "readerWidth": 1404,
+              "diagramWidth": 1354,
+              "pageComposition": {
+                "bodyPaddingPx": 64,
+                "headerPx": 84,
+                "diagramChromePx": 94,
+                "svgPx": 1066,
+                "cardsPx": 0,
+                "viewBoxHeight": 992
+              },
+              "viewBoxWidth": 1260,
+              "minimumProjectedNodeTextPx": 10.8,
+              "minimumProjectedNonEdgeTextPx": 10.8,
+              "minimumProjectedEdgeTextPx": 11,
+              "minimumProjectedNodeText": "Windows Host + IIS (External Non-K8s)",
+              "minimumProjectedNodeTextDetail": "boundary",
+              "minimumProjectedNodeTextOwner": {
+                "kind": "boundary",
+                "id": null
+              },
+              "minimumRequiredNodeTextPx": 6,
+              "readabilityOk": true,
+              "hasLegend": true,
+              "hasNavigationDock": true,
+              "legendDockIntersectionArea": 0,
+              "dockStageIntersectionArea": 0,
+              "dockStageGap": 10,
+              "requiredDockStageGap": 10,
+              "viewerChromeStageOk": true,
+              "viewerChromeReserve": 44,
+              "viewerChromeActive": true,
+              "viewerChromeOk": true,
+              "resolvedTheme": "light"
+            }
+          ]
+        },
+        "viewerChrome": {
+          "status": "pass",
+          "viewports": [
+            {
+              "width": 1440,
+              "height": 900,
+              "theme": "light",
+              "innerWidth": 1440,
+              "innerHeight": 900,
+              "scrollWidth": 1440,
+              "scrollHeight": 1077,
+              "overflowX": false,
+              "overflowY": true,
+              "verticalScrollAccepted": true,
+              "overflowDisposition": "readable-vertical-scroll",
+              "readerLayout": "adaptive",
+              "readerOverflow": "authored",
+              "readerFit": "intrinsic-height",
+              "diagramType": "architecture",
+              "qualityProfile": "showcase",
+              "primaryLabelCollisions": [],
+              "primaryLabelCheckStatus": "checked",
+              "ok": true,
+              "readerWidth": 1197,
+              "diagramWidth": 1167,
+              "pageComposition": {
+                "bodyPaddingPx": 12,
+                "headerPx": 68,
+                "diagramChromePx": 78,
+                "svgPx": 919,
+                "cardsPx": 0,
+                "viewBoxHeight": 992
+              },
+              "viewBoxWidth": 1260,
+              "minimumProjectedNodeTextPx": 10.002857142857144,
+              "minimumProjectedNonEdgeTextPx": 10.002857142857144,
+              "minimumProjectedEdgeTextPx": 10.188095238095238,
+              "minimumProjectedNodeText": "Windows Host + IIS (External Non-K8s)",
+              "minimumProjectedNodeTextDetail": "boundary",
+              "minimumProjectedNodeTextOwner": {
+                "kind": "boundary",
+                "id": null
+              },
+              "minimumRequiredNodeTextPx": 6,
+              "readabilityOk": true,
+              "hasLegend": true,
+              "hasNavigationDock": true,
+              "legendDockIntersectionArea": 0,
+              "dockStageIntersectionArea": 0,
+              "dockStageGap": 10,
+              "requiredDockStageGap": 10,
+              "viewerChromeStageOk": true,
+              "viewerChromeReserve": 54,
+              "viewerChromeActive": true,
+              "viewerChromeOk": true,
+              "resolvedTheme": "light"
+            },
+            {
+              "width": 1600,
+              "height": 1000,
+              "theme": "light",
+              "innerWidth": 1600,
+              "innerHeight": 1000,
+              "scrollWidth": 1600,
+              "scrollHeight": 1143,
+              "overflowX": false,
+              "overflowY": true,
+              "verticalScrollAccepted": true,
+              "overflowDisposition": "readable-vertical-scroll",
+              "readerLayout": "adaptive",
+              "readerOverflow": "authored",
+              "readerFit": "intrinsic-height",
+              "diagramType": "architecture",
+              "qualityProfile": "showcase",
+              "primaryLabelCollisions": [],
+              "primaryLabelCheckStatus": "checked",
+              "ok": true,
+              "readerWidth": 1197,
+              "diagramWidth": 1167,
+              "pageComposition": {
+                "bodyPaddingPx": 64,
+                "headerPx": 76,
+                "diagramChromePx": 84,
+                "svgPx": 919,
+                "cardsPx": 0,
+                "viewBoxHeight": 992
+              },
+              "viewBoxWidth": 1260,
+              "minimumProjectedNodeTextPx": 10.002857142857144,
+              "minimumProjectedNonEdgeTextPx": 10.002857142857144,
+              "minimumProjectedEdgeTextPx": 10.188095238095238,
+              "minimumProjectedNodeText": "Windows Host + IIS (External Non-K8s)",
+              "minimumProjectedNodeTextDetail": "boundary",
+              "minimumProjectedNodeTextOwner": {
+                "kind": "boundary",
+                "id": null
+              },
+              "minimumRequiredNodeTextPx": 6,
+              "readabilityOk": true,
+              "hasLegend": true,
+              "hasNavigationDock": true,
+              "legendDockIntersectionArea": 0,
+              "dockStageIntersectionArea": 0,
+              "dockStageGap": 10,
+              "requiredDockStageGap": 10,
+              "viewerChromeStageOk": true,
+              "viewerChromeReserve": 54,
+              "viewerChromeActive": true,
+              "viewerChromeOk": true,
+              "resolvedTheme": "light"
+            },
+            {
+              "width": 1920,
+              "height": 1080,
+              "theme": "light",
+              "innerWidth": 1920,
+              "innerHeight": 1080,
+              "scrollWidth": 1920,
+              "scrollHeight": 1143,
+              "overflowX": false,
+              "overflowY": true,
+              "verticalScrollAccepted": true,
+              "overflowDisposition": "readable-vertical-scroll",
+              "readerLayout": "adaptive",
+              "readerOverflow": "authored",
+              "readerFit": "intrinsic-height",
+              "diagramType": "architecture",
+              "qualityProfile": "showcase",
+              "primaryLabelCollisions": [],
+              "primaryLabelCheckStatus": "checked",
+              "ok": true,
+              "readerWidth": 1197,
+              "diagramWidth": 1167,
+              "pageComposition": {
+                "bodyPaddingPx": 64,
+                "headerPx": 76,
+                "diagramChromePx": 84,
+                "svgPx": 919,
+                "cardsPx": 0,
+                "viewBoxHeight": 992
+              },
+              "viewBoxWidth": 1260,
+              "minimumProjectedNodeTextPx": 10.002857142857144,
+              "minimumProjectedNonEdgeTextPx": 10.002857142857144,
+              "minimumProjectedEdgeTextPx": 10.188095238095238,
+              "minimumProjectedNodeText": "Windows Host + IIS (External Non-K8s)",
+              "minimumProjectedNodeTextDetail": "boundary",
+              "minimumProjectedNodeTextOwner": {
+                "kind": "boundary",
+                "id": null
+              },
+              "minimumRequiredNodeTextPx": 6,
+              "readabilityOk": true,
+              "hasLegend": true,
+              "hasNavigationDock": true,
+              "legendDockIntersectionArea": 0,
+              "dockStageIntersectionArea": 0,
+              "dockStageGap": 10,
+              "requiredDockStageGap": 10,
+              "viewerChromeStageOk": true,
+              "viewerChromeReserve": 54,
+              "viewerChromeActive": true,
+              "viewerChromeOk": true,
+              "resolvedTheme": "light"
+            },
+            {
+              "width": 2048,
+              "height": 1320,
+              "theme": "light",
+              "innerWidth": 2048,
+              "innerHeight": 1320,
+              "scrollWidth": 2048,
+              "scrollHeight": 1320,
+              "overflowX": false,
+              "overflowY": false,
+              "verticalScrollAccepted": false,
+              "overflowDisposition": "contained",
+              "readerLayout": "adaptive",
+              "readerOverflow": null,
+              "readerFit": "intrinsic-height",
+              "diagramType": "architecture",
+              "qualityProfile": "showcase",
+              "primaryLabelCollisions": [],
+              "primaryLabelCheckStatus": "checked",
+              "ok": true,
+              "readerWidth": 1404,
+              "diagramWidth": 1354,
+              "pageComposition": {
+                "bodyPaddingPx": 64,
+                "headerPx": 84,
+                "diagramChromePx": 94,
+                "svgPx": 1066,
+                "cardsPx": 0,
+                "viewBoxHeight": 992
+              },
+              "viewBoxWidth": 1260,
+              "minimumProjectedNodeTextPx": 10.8,
+              "minimumProjectedNonEdgeTextPx": 10.8,
+              "minimumProjectedEdgeTextPx": 11,
+              "minimumProjectedNodeText": "Windows Host + IIS (External Non-K8s)",
+              "minimumProjectedNodeTextDetail": "boundary",
+              "minimumProjectedNodeTextOwner": {
+                "kind": "boundary",
+                "id": null
+              },
+              "minimumRequiredNodeTextPx": 6,
+              "readabilityOk": true,
+              "hasLegend": true,
+              "hasNavigationDock": true,
+              "legendDockIntersectionArea": 0,
+              "dockStageIntersectionArea": 0,
+              "dockStageGap": 10,
+              "requiredDockStageGap": 10,
+              "viewerChromeStageOk": true,
+              "viewerChromeReserve": 44,
+              "viewerChromeActive": true,
+              "viewerChromeOk": true,
+              "resolvedTheme": "light"
+            }
+          ]
+        },
+        "captures": {
+          "status": "not-requested",
+          "screenshots": [],
+          "contactSheet": null
+        },
+        "sidecars": {
+          "receipt": "vault-on-k8s-architecture.browser-check.json",
+          "files": []
+        }
+      }
+    }
+  },
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  },
+  "diagnostics": [],
+  "evidence": {
+    "receipt": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\vault-on-k8s-architecture.finalize.json",
+    "summaryReceipt": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\vault-on-k8s-architecture.finalize-summary.json",
+    "browserCheckReceipt": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\vault-on-k8s-architecture.browser-check.json"
+  },
+  "visualReview": "not-requested",
+  "finishedAt": "2026-12-19T08:09:56.339Z",
+  "durationMs": 18793,
+  "update": {
+    "status": "current",
+    "installedVersion": "3.4.0",
+    "availableVersion": "3.4.0",
+    "releaseNotes": null,
+    "checkedAt": "2026-12-19T01:52:00.365Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  }
+}

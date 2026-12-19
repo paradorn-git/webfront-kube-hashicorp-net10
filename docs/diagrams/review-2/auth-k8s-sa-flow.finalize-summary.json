@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "sequence",
+  "quality": "showcase",
+  "specification": {
+    "path": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\auth-k8s-sa-flow.json",
+    "sha256": "45dab21c07fd9cd427c9ea2b756b06661bb4fe1e9e3e815b94c81402bd0b6246",
+    "bytes": 9264
+  },
+  "artifact": {
+    "path": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\auth-k8s-sa-flow.html",
+    "sha256": "a940b8e8b52da7263e624ae714cfcd2d37983ebba56622d096ac8e249155201a",
+    "bytes": 1248927
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\review-2\\auth-k8s-sa-flow.finalize.json",
+    "summaryReceipt": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\review-2\\auth-k8s-sa-flow.finalize-summary.json",
+    "browserCheckReceipt": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\review-2\\auth-k8s-sa-flow.browser-check.json"
+  },
+  "update": {
+    "status": "current",
+    "installedVersion": "3.4.0",
+    "availableVersion": "3.4.0",
+    "releaseNotes": null,
+    "checkedAt": "2026-12-19T01:52:00.365Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  },
+  "visualReview": "not-requested",
+  "durationMs": 2325,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  }
+}

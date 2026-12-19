@@ -1,0 +1,347 @@
+{
+  "schemaVersion": 1,
+  "ok": false,
+  "command": "finalize",
+  "status": "fail",
+  "type": "sequence",
+  "quality": "showcase",
+  "specification": {
+    "path": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\auth-k8s-sa-flow.json",
+    "sha256": "6297143a7e5fb7cdd7e0648ff02aefd6ee37064787ad8847f18445b31c8b33d6",
+    "bytes": 9377
+  },
+  "artifact": {
+    "path": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\auth-k8s-sa-flow.html",
+    "sha256": "a05c09607c366f3fdeb9f50358c73d7dfbeca0e3ad2a72c3af322722cedfc911",
+    "bytes": 1249034
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "fail"
+  },
+  "failedStage": "browser-check",
+  "diagnostics": [
+    {
+      "code": "viewer/primary-label-collision",
+      "severity": "error",
+      "message": "Label \"Phase 3: Guard & Fail-Safe (Unauthorized SA / Missing Token)\" spills outside its bounds or overlaps other rendered content.",
+      "subject": {
+        "artifact": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\auth-k8s-sa-flow.html",
+        "viewport": {
+          "width": 1440,
+          "height": 900,
+          "theme": "light"
+        },
+        "diagramType": "sequence"
+      },
+      "evidence": {
+        "label": "Phase 3: Guard & Fail-Safe (Unauthorized SA / Missing Token)",
+        "role": "sequence-segment",
+        "owner": "2",
+        "qualityProfile": "showcase",
+        "collisions": [
+          {
+            "line": 1,
+            "coordinateUnit": "svg",
+            "rect": {
+              "left": 62,
+              "top": 541.96,
+              "right": 385.82,
+              "bottom": 554.01
+            },
+            "kind": "spill",
+            "competitor": "own-label-mask",
+            "box": {
+              "left": 56,
+              "top": 538,
+              "right": 382,
+              "bottom": 556
+            },
+            "spill": {
+              "left": 0,
+              "top": 0,
+              "right": 3.82,
+              "bottom": 0
+            }
+          }
+        ]
+      },
+      "supportedFixes": [
+        "shorten the segment caption or adjust its range so the title clears the participant cards, deliver the updated source, and rerun browser-check"
+      ]
+    },
+    {
+      "code": "viewer/primary-label-collision",
+      "severity": "error",
+      "message": "Label \"Phase 3: Guard & Fail-Safe (Unauthorized SA / Missing Token)\" spills outside its bounds or overlaps other rendered content.",
+      "subject": {
+        "artifact": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\auth-k8s-sa-flow.html",
+        "viewport": {
+          "width": 1600,
+          "height": 1000,
+          "theme": "light"
+        },
+        "diagramType": "sequence"
+      },
+      "evidence": {
+        "label": "Phase 3: Guard & Fail-Safe (Unauthorized SA / Missing Token)",
+        "role": "sequence-segment",
+        "owner": "2",
+        "qualityProfile": "showcase",
+        "collisions": [
+          {
+            "line": 1,
+            "coordinateUnit": "svg",
+            "rect": {
+              "left": 62,
+              "top": 541.45,
+              "right": 385.8,
+              "bottom": 553.86
+            },
+            "kind": "spill",
+            "competitor": "own-label-mask",
+            "box": {
+              "left": 56,
+              "top": 538,
+              "right": 382,
+              "bottom": 556
+            },
+            "spill": {
+              "left": 0,
+              "top": 0,
+              "right": 3.8,
+              "bottom": 0
+            }
+          }
+        ]
+      },
+      "supportedFixes": [
+        "shorten the segment caption or adjust its range so the title clears the participant cards, deliver the updated source, and rerun browser-check"
+      ]
+    },
+    {
+      "code": "viewer/primary-label-collision",
+      "severity": "error",
+      "message": "Label \"Phase 3: Guard & Fail-Safe (Unauthorized SA / Missing Token)\" spills outside its bounds or overlaps other rendered content.",
+      "subject": {
+        "artifact": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\auth-k8s-sa-flow.html",
+        "viewport": {
+          "width": 1920,
+          "height": 1080,
+          "theme": "light"
+        },
+        "diagramType": "sequence"
+      },
+      "evidence": {
+        "label": "Phase 3: Guard & Fail-Safe (Unauthorized SA / Missing Token)",
+        "role": "sequence-segment",
+        "owner": "2",
+        "qualityProfile": "showcase",
+        "collisions": [
+          {
+            "line": 1,
+            "coordinateUnit": "svg",
+            "rect": {
+              "left": 62,
+              "top": 541.42,
+              "right": 385.97,
+              "bottom": 553.61
+            },
+            "kind": "spill",
+            "competitor": "own-label-mask",
+            "box": {
+              "left": 56,
+              "top": 538,
+              "right": 382,
+              "bottom": 556
+            },
+            "spill": {
+              "left": 0,
+              "top": 0,
+              "right": 3.97,
+              "bottom": 0
+            }
+          }
+        ]
+      },
+      "supportedFixes": [
+        "shorten the segment caption or adjust its range so the title clears the participant cards, deliver the updated source, and rerun browser-check"
+      ]
+    },
+    {
+      "code": "viewer/primary-label-collision",
+      "severity": "error",
+      "message": "Label \"Phase 3: Guard & Fail-Safe (Unauthorized SA / Missing Token)\" spills outside its bounds or overlaps other rendered content.",
+      "subject": {
+        "artifact": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\auth-k8s-sa-flow.html",
+        "viewport": {
+          "width": 2048,
+          "height": 1320,
+          "theme": "light"
+        },
+        "diagramType": "sequence"
+      },
+      "evidence": {
+        "label": "Phase 3: Guard & Fail-Safe (Unauthorized SA / Missing Token)",
+        "role": "sequence-segment",
+        "owner": "2",
+        "qualityProfile": "showcase",
+        "collisions": [
+          {
+            "line": 1,
+            "coordinateUnit": "svg",
+            "rect": {
+              "left": 62,
+              "top": 541.86,
+              "right": 385.8,
+              "bottom": 553.49
+            },
+            "kind": "spill",
+            "competitor": "own-label-mask",
+            "box": {
+              "left": 56,
+              "top": 538,
+              "right": 382,
+              "bottom": 556
+            },
+            "spill": {
+              "left": 0,
+              "top": 0,
+              "right": 3.8,
+              "bottom": 0
+            }
+          }
+        ]
+      },
+      "supportedFixes": [
+        "shorten the segment caption or adjust its range so the title clears the participant cards, deliver the updated source, and rerun browser-check"
+      ]
+    },
+    {
+      "code": "viewer/primary-label-collision",
+      "severity": "error",
+      "message": "Label \"Phase 3: Guard & Fail-Safe (Unauthorized SA / Missing Token)\" spills outside its bounds or overlaps other rendered content.",
+      "subject": {
+        "artifact": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\auth-k8s-sa-flow.html",
+        "viewport": {
+          "width": 1440,
+          "height": 900,
+          "theme": "dark"
+        },
+        "diagramType": "sequence"
+      },
+      "evidence": {
+        "label": "Phase 3: Guard & Fail-Safe (Unauthorized SA / Missing Token)",
+        "role": "sequence-segment",
+        "owner": "2",
+        "qualityProfile": "showcase",
+        "collisions": [
+          {
+            "line": 1,
+            "coordinateUnit": "svg",
+            "rect": {
+              "left": 62,
+              "top": 541.96,
+              "right": 385.82,
+              "bottom": 554.01
+            },
+            "kind": "spill",
+            "competitor": "own-label-mask",
+            "box": {
+              "left": 56,
+              "top": 538,
+              "right": 382,
+              "bottom": 556
+            },
+            "spill": {
+              "left": 0,
+              "top": 0,
+              "right": 3.82,
+              "bottom": 0
+            }
+          }
+        ]
+      },
+      "supportedFixes": [
+        "shorten the segment caption or adjust its range so the title clears the participant cards, deliver the updated source, and rerun browser-check"
+      ]
+    },
+    {
+      "code": "viewer/primary-label-collision",
+      "severity": "error",
+      "message": "Label \"Phase 3: Guard & Fail-Safe (Unauthorized SA / Missing Token)\" spills outside its bounds or overlaps other rendered content.",
+      "subject": {
+        "artifact": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\auth-k8s-sa-flow.html",
+        "viewport": {
+          "width": 2048,
+          "height": 1320,
+          "theme": "dark"
+        },
+        "diagramType": "sequence"
+      },
+      "evidence": {
+        "label": "Phase 3: Guard & Fail-Safe (Unauthorized SA / Missing Token)",
+        "role": "sequence-segment",
+        "owner": "2",
+        "qualityProfile": "showcase",
+        "collisions": [
+          {
+            "line": 1,
+            "coordinateUnit": "svg",
+            "rect": {
+              "left": 62,
+              "top": 541.86,
+              "right": 385.8,
+              "bottom": 553.49
+            },
+            "kind": "spill",
+            "competitor": "own-label-mask",
+            "box": {
+              "left": 56,
+              "top": 538,
+              "right": 382,
+              "bottom": 556
+            },
+            "spill": {
+              "left": 0,
+              "top": 0,
+              "right": 3.8,
+              "bottom": 0
+            }
+          }
+        ]
+      },
+      "supportedFixes": [
+        "shorten the segment caption or adjust its range so the title clears the participant cards, deliver the updated source, and rerun browser-check"
+      ]
+    }
+  ],
+  "diagnosticSummary": {
+    "total": 6,
+    "shown": 6,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\auth-k8s-sa-flow.finalize.json",
+    "summaryReceipt": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\auth-k8s-sa-flow.finalize-summary.json",
+    "browserCheckReceipt": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\auth-k8s-sa-flow.browser-check.json"
+  },
+  "update": {
+    "status": "current",
+    "installedVersion": "3.4.0",
+    "availableVersion": "3.4.0",
+    "releaseNotes": null,
+    "checkedAt": "2026-12-19T01:52:00.365Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  },
+  "visualReview": "not-requested",
+  "durationMs": 2459,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  }
+}

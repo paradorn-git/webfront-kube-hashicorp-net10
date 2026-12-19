@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "5a0edfb2-0727-41ec-8c56-76329ed6559b",
+  "status": "current",
+  "command": "deliver",
+  "type": "sequence",
+  "input": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\auth-k8s-sa-flow.json",
+  "output": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\auth-k8s-sa-flow.html",
+  "specification": {
+    "sha256": "45dab21c07fd9cd427c9ea2b756b06661bb4fe1e9e3e815b94c81402bd0b6246",
+    "bytes": 9264
+  },
+  "artifact": {
+    "sha256": "a940b8e8b52da7263e624ae714cfcd2d37983ebba56622d096ac8e249155201a",
+    "bytes": 1248927
+  }
+}

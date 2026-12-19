@@ -1,0 +1,252 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "Flow การ Authen บน IIS: auth/cert รายแอป (Vault Agent & Direct mTLS + Fail-Safe)",
+    "locale": "th",
+    "output": "docs/diagrams/auth-cert-iis-flow.html",
+    "quality_profile": "showcase",
+    "parentHref": "vault-on-k8s-architecture.html"
+  },
+  "participants": [
+    {
+      "id": "cert_store",
+      "type": "security",
+      "icon": "key",
+      "label": "Client Cert & CA",
+      "sublabel": "1 App = 1 Cert / Store",
+      "detail": "Local Root CA + Client Cert รายแอป (CN=webfront-net10.iis.local) และ Unauthorized Cert สำหรับทดสอบ Guard"
+    },
+    {
+      "id": "vault_agent",
+      "type": "backend",
+      "icon": "sync",
+      "label": "Vault Agent (IIS)",
+      "sublabel": "vault.exe 1.21.4 รายแอป",
+      "detail": "Windows Service / Scheduled Task แยกต่อ IIS App จัดการ mTLS Login, Token Auto-Renew และ Template Rendering"
+    },
+    {
+      "id": "vault_file",
+      "type": "database",
+      "icon": "doc",
+      "label": "appsettings.vault.json",
+      "sublabel": "NTFS ACL เฉพาะ AppPool",
+      "detail": "ไฟล์ Secret ที่ Vault Agent render ให้แบบ atomic จำกัดสิทธิ์ Read เฉพาะ AppPool ของแอปเจ้าของไฟล์"
+    },
+    {
+      "id": "iis_app",
+      "type": "frontend",
+      "icon": "server",
+      "label": "IIS App (.NET 10)",
+      "sublabel": "Mode 1 Agent / Mode 2 Direct",
+      "detail": "ASP.NET Core .NET 10 บน IIS (AspNetCoreModuleV2 + No Managed Code) รองรับทั้งอ่านไฟล์ Agent และยิง Direct mTLS"
+    },
+    {
+      "id": "vault_k8s",
+      "type": "security",
+      "icon": "security",
+      "label": "Vault on K8s",
+      "sublabel": "HTTPS mTLS :8200 (NodePort)",
+      "detail": "Vault StatefulSet ใน Namespace vault เปิดรับผ่าน NodePort 30820->8200 (TLS Passthrough) โดยไม่เปิด K8s API :6443"
+    },
+    {
+      "id": "vault_kv",
+      "type": "database",
+      "icon": "database",
+      "label": "Policy + KV v2",
+      "sublabel": "secret/data/<app>",
+      "detail": "Least-privilege HCL policy (capabilities = [\"read\"]) ผูกกับ auth/cert role ของแต่ละแอปเท่านั้น"
+    }
+  ],
+  "segments": [
+    {
+      "from": 155,
+      "to": 310,
+      "label": "Mode 1: Vault Agent รายแอป (IIS)"
+    },
+    {
+      "from": 325,
+      "to": 445,
+      "label": "Mode 1: Render Secret & Live Reload"
+    },
+    {
+      "from": 460,
+      "to": 616,
+      "label": "Mode 2: Direct mTLS (.NET 10)"
+    },
+    {
+      "from": 631,
+      "to": 780,
+      "label": "Guard & Fail-Safe: Unauth / Sealed"
+    }
+  ],
+  "messages": [
+    {
+      "id": "m1_load_cert",
+      "from": "vault_agent",
+      "to": "cert_store",
+      "y": 180,
+      "label": "1. โหลด App Client Cert + Root CA",
+      "variant": "security",
+      "detail": "Vault Agent อ่าน client_cert, client_key และ ca_cert ที่กำหนดใน vault-agent.hcl ของแอปนั้น"
+    },
+    {
+      "id": "m2_agent_login",
+      "from": "vault_agent",
+      "to": "vault_k8s",
+      "y": 215,
+      "label": "2. POST /v1/auth/cert/login (mTLS)",
+      "variant": "emphasis",
+      "detail": "TLS Handshake ตรวจ Server SAN (localhost) กับ Root CA และส่ง Client Cert CN=webfront-net10.iis.local ให้ Vault ตรวจคู่ allowed_common_names",
+      "note": "Vault ตรวจ Root CA + CN + cert role name=webfront-net10"
+    },
+    {
+      "id": "m3_agent_token",
+      "from": "vault_k8s",
+      "to": "vault_agent",
+      "y": 275,
+      "label": "3. คืน Scoped Client Token (TTL 1h)",
+      "variant": "return",
+      "detail": "ออก Token ที่ผูกเฉพาะ policy webfront-net10-read และ Agent จะ auto-renew ก่อนหมดอายุ"
+    },
+    {
+      "id": "m4_agent_kv_req",
+      "from": "vault_agent",
+      "to": "vault_kv",
+      "y": 345,
+      "label": "4. GET /v1/secret/data/webfront-net10",
+      "variant": "emphasis",
+      "detail": "ใช้ Scoped Token อ่าน KV v2 secret ตามสิทธิ์ read-only ของแอปนั้น"
+    },
+    {
+      "id": "m5_agent_kv_res",
+      "from": "vault_kv",
+      "to": "vault_agent",
+      "y": 375,
+      "label": "5. คืน KV v2 JSON Payload",
+      "variant": "return"
+    },
+    {
+      "id": "m6_render_file",
+      "from": "vault_agent",
+      "to": "vault_file",
+      "y": 405,
+      "label": "6. Render appsettings.vault.json",
+      "variant": "emphasis",
+      "detail": "เขียนไฟล์จาก .ctmpl แบบ atomic พร้อมสิทธิ์ NTFS Read เฉพาะ AppPool ของแอปนี้"
+    },
+    {
+      "id": "m7_app_reload",
+      "from": "iis_app",
+      "to": "vault_file",
+      "y": 435,
+      "label": "7. IConfiguration reloadOnChange",
+      "variant": "dashed",
+      "detail": "แอป .NET 10 อ่านค่า Secret เข้าหน่วยความจำทันทีโดยไม่เรียก Vault API และไม่ถือ Private Key"
+    },
+    {
+      "id": "m8_direct_cert",
+      "from": "iis_app",
+      "to": "cert_store",
+      "y": 485,
+      "label": "8. โหลด PFX หรือ LocalMachine\\My",
+      "variant": "security",
+      "detail": "X509CertificateLoader โหลด Cert ตาม Thumbprint หรือ PFX Path ด้วยสิทธิ์ Read Private Key ของ AppPool"
+    },
+    {
+      "id": "m9_direct_login",
+      "from": "iis_app",
+      "to": "vault_k8s",
+      "y": 518,
+      "label": "9. POST /v1/auth/cert/login (Pin CA)",
+      "variant": "emphasis",
+      "detail": "SocketsHttpHandler ยืนยัน Server Cert ผ่าน X509ChainTrustMode.CustomRootTrust แล้วส่ง Client Cert"
+    },
+    {
+      "id": "m10_direct_token",
+      "from": "vault_k8s",
+      "to": "iis_app",
+      "y": 548,
+      "label": "10. คืน Client Token",
+      "variant": "return"
+    },
+    {
+      "id": "m11_direct_kv",
+      "from": "iis_app",
+      "to": "vault_kv",
+      "y": 578,
+      "label": "11. GET /v1/secret/data/webfront-net10",
+      "variant": "emphasis"
+    },
+    {
+      "id": "m12_direct_res",
+      "from": "vault_kv",
+      "to": "iis_app",
+      "y": 606,
+      "label": "12. คืน Secret เข้า IConfiguration",
+      "variant": "return"
+    },
+    {
+      "id": "m13_unauth_req",
+      "from": "iis_app",
+      "to": "vault_k8s",
+      "y": 655,
+      "label": "13. Unauth CN / No Cert / Sealed",
+      "variant": "security",
+      "detail": "ส่ง unauthorized-service.iis.local หรือไม่ส่ง Client Cert หรือเรียกขณะ Vault ยัง Sealed"
+    },
+    {
+      "id": "m14_unauth_reject",
+      "from": "vault_k8s",
+      "to": "iis_app",
+      "y": 690,
+      "label": "14. ปฏิเสธ HTTP 400 / 403 / 503",
+      "variant": "security",
+      "note": "แอปจับ Error อย่างปลอดภัย -> Fallback เป็นค่าว่าง \"\" ใน appsettings.json"
+    },
+    {
+      "id": "m15_fallback_read",
+      "from": "iis_app",
+      "to": "vault_file",
+      "y": 755,
+      "label": "15. แสดง Trace + Fallback \"\"",
+      "variant": "dashed",
+      "detail": "Dashboard แสดง authStatus=Fail, HTTP status code และใช้ baseline ค่าว่าง \"\" โดยแอปไม่ล่ม"
+    }
+  ],
+  "activations": [
+    { "participant": "vault_agent", "from": 180, "to": 412, "type": "backend" },
+    { "participant": "vault_k8s", "from": 215, "to": 280, "type": "security" },
+    { "participant": "vault_kv", "from": 345, "to": 380, "type": "database" },
+    { "participant": "iis_app", "from": 485, "to": 611, "type": "frontend" },
+    { "participant": "vault_k8s", "from": 518, "to": 554, "type": "security" },
+    { "participant": "vault_kv", "from": 578, "to": 609, "type": "database" },
+    { "participant": "vault_k8s", "from": 655, "to": 695, "type": "security" }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "เงื่อนไขสำคัญเมื่อมีหลายแอปบน IIS",
+      "items": [
+        "1 แอป = 1 Client Cert (CN=<app-name>.iis.local), 1 Vault auth/cert role, 1 Policy อ่านเฉพาะ secret/data/<app-name>",
+        "โหมด Vault Agent: แยกไฟล์ appsettings.vault.json ต่อโฟลเดอร์แอป และตั้ง NTFS ACL ให้ AppPool ของแอปนั้นอ่านได้คนเดียว"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "ทำไมแนะนำ Mode 1 (Vault Agent) บน IIS",
+      "items": [
+        "โค้ดแอปไม่ต้องผูกกับ Vault API หรือจัดการ token renewal เอง",
+        "แยกสิทธิ์ Private Key ออกจาก IIS Worker Process (w3wp.exe) ช่วยลด blast radius เมื่อแอปถูกเจาะ"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "เงื่อนไข TLS เมื่อ Vault อยู่บน K8s",
+      "items": [
+        "Vault listener ตั้ง tls_require_and_verify_client_cert = false (VerifyClientCertIfGiven) เพื่อให้ /v1/sys/health และเคส No-Cert ตอบ HTTP 400 ชัดเจน",
+        "Ingress/NodePort ที่เปิดให้ IIS ต้องเป็น TLS Passthrough เท่านั้น ห้าม terminate TLS กลางทางไม่งั้น Client Cert จะหาย"
+      ]
+    }
+  ]
+}

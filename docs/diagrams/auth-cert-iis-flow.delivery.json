@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "f76d763e-7607-4b3a-add9-7402d14b3193",
+  "status": "current",
+  "command": "deliver",
+  "type": "sequence",
+  "input": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\auth-cert-iis-flow.json",
+  "output": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\auth-cert-iis-flow.html",
+  "specification": {
+    "sha256": "d0f98302a67f3ebf75b24a8ad2916403adbba7db949abbf7b9813bcd0eeba835",
+    "bytes": 9970
+  },
+  "artifact": {
+    "sha256": "a6f14eb909f7869c6bed9cc3a542aaf5ab3f6ec417bfd0fc5b4c4f4f27bacabd",
+    "bytes": 1251999
+  }
+}

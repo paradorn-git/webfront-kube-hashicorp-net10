@@ -1,0 +1,199 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "เปรียบเทียบรูปแบบการใช้ Client Cert บน Windows IIS (auth/cert) — ผลต่อ Code & Ops",
+    "locale": "th",
+    "output": "docs/diagrams/iis-cert-patterns-comparison.html",
+    "quality_profile": "showcase"
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "vault_k8s",
+      "type": "security",
+      "icon": "security",
+      "label": "Vault on K8s (auth/cert)",
+      "sublabel": "ตรวจ Root CA + CN + Policy",
+      "detail": "HashiCorp Vault 1.21.4 ตรวจ Client Cert ผ่าน Root CA + allowed_common_names เหมือนกันทุกแบบ ไม่ว่าฝั่ง IIS จะเก็บ Cert ไว้ที่ไฟล์หรือ Windows Cert Store"
+    },
+    {
+      "id": "p1_pem",
+      "type": "security",
+      "icon": "key",
+      "label": "1A. ไฟล์ PEM (.crt + .key)",
+      "sublabel": "NTFS ACL เฉพาะ Agent",
+      "detail": "ข้อจำกัดสำคัญ: vault.exe (Go) อ่านได้เฉพาะไฟล์ PEM บนดิสก์ ไม่รองรับ Windows Cert Store โดยตรง; ตั้งสิทธิ์อ่านเฉพาะ Vault Agent Service"
+    },
+    {
+      "id": "p1_agent",
+      "type": "backend",
+      "icon": "sync",
+      "label": "1B. Vault Agent (vault.exe)",
+      "sublabel": "Auto-Renew + Render JSON",
+      "detail": "รันเป็น Windows Service/Task แยกต่อแอป ถือ Key แทน IIS, ต่ออายุ Token อัตโนมัติ และ render appsettings.vault.json"
+    },
+    {
+      "id": "p1_app",
+      "type": "frontend",
+      "icon": "server",
+      "label": "1C. IIS App (.NET 10)",
+      "sublabel": "Code: 0% Vault SDK",
+      "detail": "แอปอ่านแค่ appsettings.vault.json ผ่าน IConfiguration (reloadOnChange: true) ไม่ถือ Private Key และไม่ต้องเขียนโค้ดคุยกับ Vault"
+    },
+    {
+      "id": "p2_store",
+      "type": "security",
+      "icon": "lock",
+      "label": "2A. Windows Cert Store",
+      "sublabel": "Cert:\\LocalMachine\\My",
+      "detail": "เก็บ Private Key แบบ Non-Exportable ในเครื่อง ไม่มีไฟล์ .pfx/.key และไม่ต้องมีรหัสผ่าน PFX; ตั้ง Private Key ACL ให้เฉพาะ IIS AppPool\\<Pool>"
+    },
+    {
+      "id": "p2_adcs",
+      "type": "cloud",
+      "icon": "sync",
+      "label": "2B. ADCS / GPO Auto-Enroll",
+      "sublabel": "ต่ออายุ Cert อัตโนมัติ (Optional)",
+      "detail": "ในองค์กร Windows Domain สามารถใช้ ADCS ออก/ต่ออายุ Client Cert ลง LocalMachine\\My อัตโนมัติ ลดภาระหมุน Cert ด้วยมือ"
+    },
+    {
+      "id": "p2_app",
+      "type": "frontend",
+      "icon": "server",
+      "label": "2C. IIS App Direct mTLS",
+      "sublabel": "Code: X509Store + HttpClient",
+      "detail": "โหลด Cert ด้วย Thumbprint หรือ Subject CN (แนะนำ FindBySubjectName เพื่อไม่ต้องแก้ config ตอน Rotate) + CustomRootTrust CA Pinning + จัดการ Token TTL"
+    },
+    {
+      "id": "p3_pfx",
+      "type": "security",
+      "icon": "doc",
+      "label": "3A. ไฟล์ PFX (.pfx + Pass)",
+      "sublabel": "NTFS ACL + PFX Password",
+      "detail": "วางไฟล์ PKCS#12 บนดิสก์ ต้องเก็บรหัสผ่าน PFX ใน config/env (เกิดปัญหา Secret Zero) เหมาะกับ POC/Dev หรือเครื่อง Standalone"
+    },
+    {
+      "id": "p3_app",
+      "type": "frontend",
+      "icon": "server",
+      "label": "3B. IIS App Direct (PFX)",
+      "sublabel": "Code: LoadPkcs12FromFile",
+      "detail": "ใช้ X509CertificateLoader.LoadPkcs12FromFile(path, pass) ยิง /v1/auth/cert/login เอง โค้ดชุดเดียวกับแบบ Store แต่เปลี่ยนแหล่งโหลด Cert"
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "แบบที่ 1: Vault Agent + PEM File (แนะนำสุด: ไม่ผูก Code)",
+      "wraps": [
+        "p1_pem",
+        "p1_agent",
+        "p1_app"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "แบบที่ 2: Direct mTLS + Windows Cert Store (แนะนำสุด: ปลอดภัย/องค์กร)",
+      "wraps": [
+        "p2_adcs",
+        "p2_store",
+        "p2_app"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "แบบที่ 3: Direct mTLS + PFX File (เหมาะ POC / Dev)",
+      "wraps": [
+        "p3_pfx",
+        "p3_app"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "c_p1_key",
+      "from": "p1_pem",
+      "to": "p1_agent",
+      "label": "อ่าน .crt/.key",
+      "variant": "security"
+    },
+    {
+      "id": "c_p1_vault",
+      "from": "p1_agent",
+      "to": "vault_k8s",
+      "label": "mTLS auth/cert",
+      "variant": "emphasis"
+    },
+    {
+      "id": "c_p1_render",
+      "from": "p1_agent",
+      "to": "p1_app",
+      "label": "render JSON (ACL)",
+      "variant": "emphasis"
+    },
+    {
+      "id": "c_p2_adcs",
+      "from": "p2_adcs",
+      "to": "p2_store",
+      "label": "Auto-Rotate Cert",
+      "variant": "dashed"
+    },
+    {
+      "id": "c_p2_load",
+      "from": "p2_store",
+      "to": "p2_app",
+      "label": "CN / Thumbprint (ACL)",
+      "variant": "security"
+    },
+    {
+      "id": "c_p2_vault",
+      "from": "p2_app",
+      "to": "vault_k8s",
+      "label": "mTLS auth/cert",
+      "variant": "emphasis"
+    },
+    {
+      "id": "c_p3_load",
+      "from": "p3_pfx",
+      "to": "p3_app",
+      "label": "PFX + Password",
+      "variant": "security"
+    },
+    {
+      "id": "c_p3_vault",
+      "from": "p3_app",
+      "to": "vault_k8s",
+      "label": "mTLS auth/cert",
+      "variant": "default"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "สรุปเลือกใช้แบบไหนดีใน Production?",
+      "items": [
+        "ไม่อยากแก้โค้ดแอป / มีหลายภาษาบน IIS -> เลือก แบบที่ 1 (Vault Agent + PEM): โค้ดแอป 0% Vault, แยก Private Key ออกจาก w3wp.exe",
+        "เป็น .NET ล้วน + มี Windows ADCS / ต้องการ Non-Exportable Key -> เลือก แบบที่ 2 (Direct mTLS + LocalMachine\\My) และค้นหา Cert ด้วย Subject CN เพื่อไม่ต้องแก้ Thumbprint ตอนต่ออายุ"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "ข้อควรรู้สำคัญเรื่อง Windows Cert Store",
+      "items": [
+        "vault.exe (Vault Agent) อ่าน Windows Cert Store โดยตรงไม่ได้ ต้องใช้ไฟล์ PEM (.crt + .key) เท่านั้น",
+        "ฝั่ง .NET 10 รองรับ LocalMachine\\My เต็มรูปแบบ (มีใน ClientCertificateLoader.cs แล้ว!) และไม่ต้องเก็บรหัสผ่าน PFX"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "ทำไมไม่แนะนำแบบที่ 3 (PFX File) บน Production?",
+      "items": [
+        "ไฟล์ .pfx ถูก copy ออกไปได้และต้องเก็บรหัสผ่าน PFX ไว้ใน config/env (ปัญหา Secret Zero)",
+        "เหมาะสำหรับ POC, Dev หรือทดสอบ Negative Case (Unauthorized PFX) เท่านั้น"
+      ]
+    }
+  ]
+}

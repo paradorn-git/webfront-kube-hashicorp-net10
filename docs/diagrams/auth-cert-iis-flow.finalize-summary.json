@@ -1,0 +1,347 @@
+{
+  "schemaVersion": 1,
+  "ok": false,
+  "command": "finalize",
+  "status": "fail",
+  "type": "sequence",
+  "quality": "showcase",
+  "specification": {
+    "path": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\auth-cert-iis-flow.json",
+    "sha256": "48944d2a5ecb964fbd1eb942e155eea971694f1d0366405118ceaddc405bd655",
+    "bytes": 10089
+  },
+  "artifact": {
+    "path": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\auth-cert-iis-flow.html",
+    "sha256": "f11c64c4d557931ddb9578d53c1af32ad6ddc8eeee0c62d22b5eb7b5104db9bc",
+    "bytes": 1252114
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "fail"
+  },
+  "failedStage": "browser-check",
+  "diagnostics": [
+    {
+      "code": "viewer/primary-label-collision",
+      "severity": "error",
+      "message": "Label \"Guard & Fail-Safe: Unauthorized Cert / No Cert / Sealed\" spills outside its bounds or overlaps other rendered content.",
+      "subject": {
+        "artifact": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\auth-cert-iis-flow.html",
+        "viewport": {
+          "width": 1440,
+          "height": 900,
+          "theme": "light"
+        },
+        "diagramType": "sequence"
+      },
+      "evidence": {
+        "label": "Guard & Fail-Safe: Unauthorized Cert / No Cert / Sealed",
+        "role": "sequence-segment",
+        "owner": "3",
+        "qualityProfile": "showcase",
+        "collisions": [
+          {
+            "line": 1,
+            "coordinateUnit": "svg",
+            "rect": {
+              "left": 62,
+              "top": 613.13,
+              "right": 358.87,
+              "bottom": 624.42
+            },
+            "kind": "spill",
+            "competitor": "own-label-mask",
+            "box": {
+              "left": 56,
+              "top": 609,
+              "right": 356,
+              "bottom": 627
+            },
+            "spill": {
+              "left": 0,
+              "top": 0,
+              "right": 2.87,
+              "bottom": 0
+            }
+          }
+        ]
+      },
+      "supportedFixes": [
+        "shorten the segment caption or adjust its range so the title clears the participant cards, deliver the updated source, and rerun browser-check"
+      ]
+    },
+    {
+      "code": "viewer/primary-label-collision",
+      "severity": "error",
+      "message": "Label \"Guard & Fail-Safe: Unauthorized Cert / No Cert / Sealed\" spills outside its bounds or overlaps other rendered content.",
+      "subject": {
+        "artifact": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\auth-cert-iis-flow.html",
+        "viewport": {
+          "width": 1600,
+          "height": 1000,
+          "theme": "light"
+        },
+        "diagramType": "sequence"
+      },
+      "evidence": {
+        "label": "Guard & Fail-Safe: Unauthorized Cert / No Cert / Sealed",
+        "role": "sequence-segment",
+        "owner": "3",
+        "qualityProfile": "showcase",
+        "collisions": [
+          {
+            "line": 1,
+            "coordinateUnit": "svg",
+            "rect": {
+              "left": 62,
+              "top": 613.02,
+              "right": 358.85,
+              "bottom": 624.99
+            },
+            "kind": "spill",
+            "competitor": "own-label-mask",
+            "box": {
+              "left": 56,
+              "top": 609,
+              "right": 356,
+              "bottom": 627
+            },
+            "spill": {
+              "left": 0,
+              "top": 0,
+              "right": 2.85,
+              "bottom": 0
+            }
+          }
+        ]
+      },
+      "supportedFixes": [
+        "shorten the segment caption or adjust its range so the title clears the participant cards, deliver the updated source, and rerun browser-check"
+      ]
+    },
+    {
+      "code": "viewer/primary-label-collision",
+      "severity": "error",
+      "message": "Label \"Guard & Fail-Safe: Unauthorized Cert / No Cert / Sealed\" spills outside its bounds or overlaps other rendered content.",
+      "subject": {
+        "artifact": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\auth-cert-iis-flow.html",
+        "viewport": {
+          "width": 1920,
+          "height": 1080,
+          "theme": "light"
+        },
+        "diagramType": "sequence"
+      },
+      "evidence": {
+        "label": "Guard & Fail-Safe: Unauthorized Cert / No Cert / Sealed",
+        "role": "sequence-segment",
+        "owner": "3",
+        "qualityProfile": "showcase",
+        "collisions": [
+          {
+            "line": 1,
+            "coordinateUnit": "svg",
+            "rect": {
+              "left": 62,
+              "top": 612.91,
+              "right": 358.83,
+              "bottom": 624.73
+            },
+            "kind": "spill",
+            "competitor": "own-label-mask",
+            "box": {
+              "left": 56,
+              "top": 609,
+              "right": 356,
+              "bottom": 627
+            },
+            "spill": {
+              "left": 0,
+              "top": 0,
+              "right": 2.83,
+              "bottom": 0
+            }
+          }
+        ]
+      },
+      "supportedFixes": [
+        "shorten the segment caption or adjust its range so the title clears the participant cards, deliver the updated source, and rerun browser-check"
+      ]
+    },
+    {
+      "code": "viewer/primary-label-collision",
+      "severity": "error",
+      "message": "Label \"Guard & Fail-Safe: Unauthorized Cert / No Cert / Sealed\" spills outside its bounds or overlaps other rendered content.",
+      "subject": {
+        "artifact": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\auth-cert-iis-flow.html",
+        "viewport": {
+          "width": 2048,
+          "height": 1320,
+          "theme": "light"
+        },
+        "diagramType": "sequence"
+      },
+      "evidence": {
+        "label": "Guard & Fail-Safe: Unauthorized Cert / No Cert / Sealed",
+        "role": "sequence-segment",
+        "owner": "3",
+        "qualityProfile": "showcase",
+        "collisions": [
+          {
+            "line": 1,
+            "coordinateUnit": "svg",
+            "rect": {
+              "left": 62,
+              "top": 612.63,
+              "right": 358.79,
+              "bottom": 624.55
+            },
+            "kind": "spill",
+            "competitor": "own-label-mask",
+            "box": {
+              "left": 56,
+              "top": 609,
+              "right": 356,
+              "bottom": 627
+            },
+            "spill": {
+              "left": 0,
+              "top": 0,
+              "right": 2.79,
+              "bottom": 0
+            }
+          }
+        ]
+      },
+      "supportedFixes": [
+        "shorten the segment caption or adjust its range so the title clears the participant cards, deliver the updated source, and rerun browser-check"
+      ]
+    },
+    {
+      "code": "viewer/primary-label-collision",
+      "severity": "error",
+      "message": "Label \"Guard & Fail-Safe: Unauthorized Cert / No Cert / Sealed\" spills outside its bounds or overlaps other rendered content.",
+      "subject": {
+        "artifact": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\auth-cert-iis-flow.html",
+        "viewport": {
+          "width": 1440,
+          "height": 900,
+          "theme": "dark"
+        },
+        "diagramType": "sequence"
+      },
+      "evidence": {
+        "label": "Guard & Fail-Safe: Unauthorized Cert / No Cert / Sealed",
+        "role": "sequence-segment",
+        "owner": "3",
+        "qualityProfile": "showcase",
+        "collisions": [
+          {
+            "line": 1,
+            "coordinateUnit": "svg",
+            "rect": {
+              "left": 62,
+              "top": 613.13,
+              "right": 358.87,
+              "bottom": 624.42
+            },
+            "kind": "spill",
+            "competitor": "own-label-mask",
+            "box": {
+              "left": 56,
+              "top": 609,
+              "right": 356,
+              "bottom": 627
+            },
+            "spill": {
+              "left": 0,
+              "top": 0,
+              "right": 2.87,
+              "bottom": 0
+            }
+          }
+        ]
+      },
+      "supportedFixes": [
+        "shorten the segment caption or adjust its range so the title clears the participant cards, deliver the updated source, and rerun browser-check"
+      ]
+    },
+    {
+      "code": "viewer/primary-label-collision",
+      "severity": "error",
+      "message": "Label \"Guard & Fail-Safe: Unauthorized Cert / No Cert / Sealed\" spills outside its bounds or overlaps other rendered content.",
+      "subject": {
+        "artifact": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\auth-cert-iis-flow.html",
+        "viewport": {
+          "width": 2048,
+          "height": 1320,
+          "theme": "dark"
+        },
+        "diagramType": "sequence"
+      },
+      "evidence": {
+        "label": "Guard & Fail-Safe: Unauthorized Cert / No Cert / Sealed",
+        "role": "sequence-segment",
+        "owner": "3",
+        "qualityProfile": "showcase",
+        "collisions": [
+          {
+            "line": 1,
+            "coordinateUnit": "svg",
+            "rect": {
+              "left": 62,
+              "top": 612.63,
+              "right": 358.79,
+              "bottom": 624.55
+            },
+            "kind": "spill",
+            "competitor": "own-label-mask",
+            "box": {
+              "left": 56,
+              "top": 609,
+              "right": 356,
+              "bottom": 627
+            },
+            "spill": {
+              "left": 0,
+              "top": 0,
+              "right": 2.79,
+              "bottom": 0
+            }
+          }
+        ]
+      },
+      "supportedFixes": [
+        "shorten the segment caption or adjust its range so the title clears the participant cards, deliver the updated source, and rerun browser-check"
+      ]
+    }
+  ],
+  "diagnosticSummary": {
+    "total": 6,
+    "shown": 6,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\auth-cert-iis-flow.finalize.json",
+    "summaryReceipt": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\auth-cert-iis-flow.finalize-summary.json",
+    "browserCheckReceipt": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\auth-cert-iis-flow.browser-check.json"
+  },
+  "update": {
+    "status": "current",
+    "installedVersion": "3.4.0",
+    "availableVersion": "3.4.0",
+    "releaseNotes": null,
+    "checkedAt": "2026-12-19T01:52:00.365Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  },
+  "visualReview": "not-requested",
+  "durationMs": 2274,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  }
+}

@@ -1,0 +1,228 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "Flow การ Authen บน Kubernetes: auth/kubernetes รายแอป (ServiceAccount JWT + TokenReview)",
+    "locale": "th",
+    "output": "docs/diagrams/auth-k8s-sa-flow.html",
+    "quality_profile": "showcase",
+    "parentHref": "vault-on-k8s-architecture.html"
+  },
+  "participants": [
+    {
+      "id": "pod_sa",
+      "type": "security",
+      "icon": "key",
+      "label": "Projected SA JWT",
+      "sublabel": "1 App = 1 ServiceAccount",
+      "detail": "Kubelet mount Projected JWT อัตโนมัติที่ /var/run/secrets/kubernetes.io/serviceaccount/token (มีอายุสั้นและหมุนเวียนอัตโนมัติ)"
+    },
+    {
+      "id": "k8s_app",
+      "type": "backend",
+      "icon": "server",
+      "label": "K8s App / Sidecar",
+      "sublabel": "Direct SA / Vault Agent",
+      "detail": "รองรับ 2 รูปแบบ: แอป .NET 10 ยิง auth/kubernetes เอง (:30085) หรือใช้ Vault Agent Init+Sidecar render ลง emptyDir (:30086)"
+    },
+    {
+      "id": "vault_k8s",
+      "type": "security",
+      "icon": "security",
+      "label": "Vault on K8s",
+      "sublabel": "vault.vault.svc:8200",
+      "detail": "HashiCorp Vault 1.21.4 ใน Namespace vault รับคำขอผ่าน ClusterIP DNS และยืนยันตัวตนด้วย SA vault-auth ของตัวเอง"
+    },
+    {
+      "id": "k8s_api",
+      "type": "cloud",
+      "icon": "lock",
+      "label": "K8s API Server",
+      "sublabel": "kubernetes.default.svc",
+      "detail": "ตรวจสอบความถูกต้องของ Pod JWT ผ่าน authentication.k8s.io/v1 TokenReview API เฉพาะภายในคลัสเตอร์"
+    },
+    {
+      "id": "vault_kv",
+      "type": "database",
+      "icon": "database",
+      "label": "Vault Role & KV v2",
+      "sublabel": "bound_sa + policy",
+      "detail": "ตรวจ Role webfront-net10-k8s ว่าตรง bound_service_account_names และ bound_service_account_namespaces ก่อนให้สิทธิ์อ่าน secret/data/<app>"
+    },
+    {
+      "id": "fallback",
+      "type": "database",
+      "icon": "doc",
+      "label": "emptyDir / Fallback",
+      "sublabel": "vault.json หรือ \"\"",
+      "detail": "Sidecar เขียน /vault/secrets/appsettings.vault.json ใน memory/emptyDir; หาก Auth ล้มเหลวแอป Fallback ใช้ค่าว่าง \"\""
+    }
+  ],
+  "segments": [
+    {
+      "from": 155,
+      "to": 361,
+      "label": "Phase 1: Projected SA JWT & TokenReview"
+    },
+    {
+      "from": 374,
+      "to": 545,
+      "label": "Phase 2: Role Check & KV v2 Read"
+    },
+    {
+      "from": 560,
+      "to": 745,
+      "label": "Phase 3: Guard & Fail-Safe (Unauth SA)"
+    }
+  ],
+  "messages": [
+    {
+      "id": "k1_read_jwt",
+      "from": "k8s_app",
+      "to": "pod_sa",
+      "y": 180,
+      "label": "1. อ่าน Projected SA JWT",
+      "variant": "security",
+      "detail": "อ่าน JWT ของ webfront-net10-sa และโหลด Root CA จาก ConfigMap vault-root-ca"
+    },
+    {
+      "id": "k2_login_k8s",
+      "from": "k8s_app",
+      "to": "vault_k8s",
+      "y": 215,
+      "label": "2. POST /v1/auth/kubernetes/login",
+      "variant": "emphasis",
+      "detail": "ส่ง { role: \"webfront-net10-k8s\", jwt: \"<SA_JWT>\" } ไปที่ https://vault.vault.svc.cluster.local:8200 พร้อม CA Pinning"
+    },
+    {
+      "id": "k3_tokenreview",
+      "from": "vault_k8s",
+      "to": "k8s_api",
+      "y": 250,
+      "label": "3. POST TokenReview (vault-auth SA)",
+      "variant": "security",
+      "detail": "Vault ใช้ Token ของ ServiceAccount vault-auth (สิทธิ์ system:auth-delegator) ถาม K8s API ว่า Pod JWT นี้แท้และยังไม่หมดอายุหรือไม่",
+      "note": "In-cluster call ไป https://kubernetes.default.svc (ไม่ต้องเปิด :6443 ออกนอกคลัสเตอร์)"
+    },
+    {
+      "id": "k4_review_ok",
+      "from": "k8s_api",
+      "to": "vault_k8s",
+      "y": 327,
+      "label": "4. authenticated=true (ns + sa)",
+      "variant": "return",
+      "detail": "คืน identity: system:serviceaccount:webfront:webfront-net10-sa"
+    },
+    {
+      "id": "k5_check_role",
+      "from": "vault_k8s",
+      "to": "vault_kv",
+      "y": 395,
+      "label": "5. ตรวจ bound_sa + bound_ns",
+      "variant": "security",
+      "detail": "ยืนยันว่า SA ตรง webfront-net10-sa และ Namespace ตรง webfront จึงผูก Policy webfront-net10-read"
+    },
+    {
+      "id": "k6_issue_token",
+      "from": "vault_k8s",
+      "to": "k8s_app",
+      "y": 428,
+      "label": "6. คืน Scoped Vault Token",
+      "variant": "return"
+    },
+    {
+      "id": "k7_read_kv",
+      "from": "k8s_app",
+      "to": "vault_kv",
+      "y": 462,
+      "label": "7. GET /v1/secret/data/webfront-net10",
+      "variant": "emphasis"
+    },
+    {
+      "id": "k8_return_kv",
+      "from": "vault_kv",
+      "to": "k8s_app",
+      "y": 492,
+      "label": "8. คืน KV v2 Secret (แชร์ชุดเดียวกับ IIS)",
+      "variant": "return"
+    },
+    {
+      "id": "k9_sidecar_write",
+      "from": "k8s_app",
+      "to": "fallback",
+      "y": 525,
+      "label": "9. Sidecar render emptyDir / App ใช้ค่า",
+      "variant": "dashed",
+      "detail": "โหมด Sidecar เขียน /vault/secrets/appsettings.vault.json ให้คอนเทนเนอร์ .NET 10 โหลดผ่าน IConfiguration"
+    },
+    {
+      "id": "k10_unauth_login",
+      "from": "k8s_app",
+      "to": "vault_k8s",
+      "y": 585,
+      "label": "10. Login ด้วย unauthorized-sa",
+      "variant": "security",
+      "detail": "Pod :30087 หรือปุ่ม Test Unauth SA ส่ง JWT ของ unauthorized-sa มาขอ role webfront-net10-k8s"
+    },
+    {
+      "id": "k11_unauth_review",
+      "from": "vault_k8s",
+      "to": "k8s_api",
+      "y": 618,
+      "label": "11. TokenReview -> unauthorized-sa",
+      "variant": "security"
+    },
+    {
+      "id": "k12_unauth_403",
+      "from": "vault_k8s",
+      "to": "k8s_app",
+      "y": 652,
+      "label": "12. ปฏิเสธ HTTP 403 (SA ไม่ตรง Role)",
+      "variant": "security",
+      "note": "กรณี Missing Token แอปล้มเหลวก่อนยิง Vault และเข้าสู่ Fallback เช่นกัน"
+    },
+    {
+      "id": "k13_fallback_empty",
+      "from": "k8s_app",
+      "to": "fallback",
+      "y": 718,
+      "label": "13. Fallback เป็นค่าว่าง \"\" ไม่ Crash",
+      "variant": "dashed",
+      "detail": "Pod ยังผ่าน Readiness/Liveness (/api/status = 200) และรายงาน authStatus=Fail พร้อม Error Trace"
+    }
+  ],
+  "activations": [
+    { "participant": "k8s_app", "from": 180, "to": 530, "type": "backend" },
+    { "participant": "vault_k8s", "from": 215, "to": 434, "type": "security" },
+    { "participant": "k8s_api", "from": 250, "to": 331, "type": "cloud" },
+    { "participant": "vault_kv", "from": 462, "to": 498, "type": "database" },
+    { "participant": "vault_k8s", "from": 585, "to": 658, "type": "security" },
+    { "participant": "k8s_api", "from": 618, "to": 645, "type": "cloud" }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "ข้อดีเมื่อย้าย Vault มาอยู่บน Kubernetes",
+      "items": [
+        "Vault เรียก TokenReview ไปยัง https://kubernetes.default.svc โดยตรงด้วย In-Cluster Config ไม่ต้องเชื่อม Docker network ข้ามวง",
+        "Pod ในคลัสเตอร์คุยกับ Vault ผ่าน ClusterIP DNS (vault.vault.svc.cluster.local:8200) ความหน่วงต่ำและปลอดภัยกว่า"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Pattern แยกสิทธิ์รายแอปใน K8s",
+      "items": [
+        "1 แอป = 1 ServiceAccount (ห้ามใช้ default SA) + 1 Vault Kubernetes Role + 1 Policy เฉพาะ path",
+        "เลือกได้ทั้ง Direct SA (ยิง Vault API เอง) หรือ Vault Agent Init+Sidecar (zero Vault SDK ในแอป)"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "การป้องกันความเสี่ยง (Zero-Trust)",
+      "items": [
+        "TokenReview ยืนยันได้เฉพาะว่า JWT เป็นของ K8s จริง แต่ Vault Role คือด่านสุดท้ายที่บังคับ bound_service_account_names & namespaces",
+        "ปิด automountServiceAccountToken ใน Pod ที่ไม่จำเป็น และเก็บ Secret ใน emptyDir (RAM/tmpfs) แทน disk ถาวร"
+      ]
+    }
+  ]
+}
