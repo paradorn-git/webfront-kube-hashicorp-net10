@@ -14,3 +14,4 @@
 | `LOG-20261219-001` | 2026-12-19 | Setup Task Governance Rules & Workflow | Pending Approval | [LOG-20261219-001-setup-task-governance.md](./LOG-20261219-001-setup-task-governance.md) |
 | `LOG-20261219-002` | 2026-12-19 | Establish ADRs, Foundation Docs, and Secret-Safe .gitignore | Pending Approval | [LOG-20261219-002-adr-and-foundation.md](./LOG-20261219-002-adr-and-foundation.md) |
 | `LOG-20261219-003` | 2026-12-19 | Vault 1.21.4 Docker Compose, Local Root CA PKI & mTLS Bootstrap | Pending Approval | [LOG-20261219-003-vault-docker-pki-bootstrap.md](./LOG-20261219-003-vault-docker-pki-bootstrap.md) |
+| `LOG-20261219-004` | 2026-12-19 | Mode 1: HashiCorp Vault Agent 1.21.4 (vault.exe) & Secret Rendering | Pending Approval | [LOG-20261219-004-vault-agent-mode1.md](./LOG-20261219-004-vault-agent-mode1.md) |
