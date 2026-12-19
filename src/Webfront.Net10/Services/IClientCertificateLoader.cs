@@ -42,7 +42,5 @@ public interface IClientCertificateLoader
 
     CertificateLoadResult LoadPkcs12FromFile(string pfxPath, string? password, string label = "Client Certificate");
 
-    CertificateLoadResult LoadFromWindowsStore(string thumbprint, string storeLocation, string storeName);
-
     CertificateLoadResult LoadRootCaCertificate(string caCertPath);
 }

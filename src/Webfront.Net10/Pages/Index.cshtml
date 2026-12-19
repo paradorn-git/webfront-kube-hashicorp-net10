@@ -1,16 +1,15 @@
 @page
 @model IndexModel
 @{
-    ViewData["Title"] = "Hybrid Diagnostic Dashboard";
+    ViewData["Title"] = "Direct mTLS (PKCS#12 .pfx) Diagnostic Dashboard";
     var snapshot = Model.Snapshot;
-    var agentInfo = Model.EffectiveAgentFileInfo;
 }
 
 <div class="page-intro">
     <div>
-        <h1>Webfront .NET 10 — Vault Hybrid Diagnostic Dashboard</h1>
+        <h1>Webfront .NET 10 — Direct mTLS (PKCS#12 .pfx) Diagnostic Dashboard</h1>
         <p class="page-lead">
-            Compare baseline <code>appsettings.json</code> against startup <code>IConfiguration</code> and execute live mTLS / Vault Agent diagnostics.
+            Compare baseline <code>appsettings.json</code> against startup <code>IConfiguration</code> and execute live Direct mTLS diagnostics using PKCS#12 (<code>.pfx</code>) client certificates.
         </p>
     </div>
     @if (snapshot is not null)
@@ -41,7 +40,7 @@
         <div class="card-header">
             <div>
                 <h2 id="runtime-summary-heading" class="card-title">Startup Configuration &amp; Environment Summary</h2>
-                <p class="card-subtitle">Active runtime mode, certificate source, and startup Vault integration status</p>
+                <p class="card-subtitle">Active runtime mode, certificate source (PKCS#12 .pfx), and startup Vault integration status</p>
             </div>
             <span class="@IndexModel.GetStatusBadgeClass(snapshot.AuthStatus)">@IndexModel.GetStatusLabel(snapshot.AuthStatus)</span>
         </div>
@@ -134,14 +133,14 @@
         <div class="card-header">
             <div>
                 <h2 id="live-controls-heading" class="card-title">Live Test Dashboard Controls</h2>
-                <p class="card-subtitle">Trigger real-time <code>auth/cert</code> (mTLS / Vault Agent) or <code>auth/kubernetes</code> (ServiceAccount JWT) diagnostics (antiforgery protected)</p>
+                <p class="card-subtitle">Trigger real-time <code>auth/cert</code> Direct mTLS diagnostics with PKCS#12 (<code>.pfx</code>) client certificates (antiforgery protected)</p>
             </div>
         </div>
 
         <div class="controls-groups">
             <div class="control-group" role="group" aria-labelledby="cert-controls-heading">
                 <h3 id="cert-controls-heading" class="control-group-title">
-                    <code>auth/cert</code> &mdash; IIS / mTLS / Vault Agent
+                    <code>auth/cert</code> &mdash; Direct mTLS (PKCS#12 .pfx File)
                 </h3>
                 <div class="actions-grid">
                     <form method="post" asp-page-handler="TestDirectAuthorized" class="action-form">
@@ -159,43 +158,6 @@
                     <form method="post" asp-page-handler="TestDirectNoCert" class="action-form">
                         <button type="submit" class="btn btn--secondary">
                             Test Direct mTLS (No Client Cert)
-                        </button>
-                    </form>
-
-                    <form method="post" asp-page-handler="TestDirectWindowsStore" class="action-form">
-                        <button type="submit" class="btn btn--secondary">
-                            Test Direct mTLS (Windows Store)
-                        </button>
-                    </form>
-
-                    <form method="post" asp-page-handler="InspectAgentFile" class="action-form">
-                        <button type="submit" class="btn btn--secondary">
-                            Inspect Mode 1 Agent File (appsettings.vault.json)
-                        </button>
-                    </form>
-                </div>
-            </div>
-
-            <div class="control-group" role="group" aria-labelledby="k8s-controls-heading">
-                <h3 id="k8s-controls-heading" class="control-group-title">
-                    <code>auth/kubernetes</code> &mdash; Kubernetes ServiceAccount
-                </h3>
-                <div class="actions-grid">
-                    <form method="post" asp-page-handler="TestKubernetesAuthorized" class="action-form">
-                        <button type="submit" class="btn btn--primary">
-                            Test Kubernetes Auth (Authorized SA)
-                        </button>
-                    </form>
-
-                    <form method="post" asp-page-handler="TestKubernetesUnauthorized" class="action-form">
-                        <button type="submit" class="btn btn--danger">
-                            Test Kubernetes Auth (Unauthorized SA)
-                        </button>
-                    </form>
-
-                    <form method="post" asp-page-handler="TestKubernetesMissingToken" class="action-form">
-                        <button type="submit" class="btn btn--secondary">
-                            Test Kubernetes Auth (Missing Token)
                         </button>
                     </form>
                 </div>
@@ -258,52 +220,6 @@
 
             <h3 id="live-trace-heading" class="card-title" style="margin-block-end: 0.75rem;">Live Test Diagnostic Trace</h3>
             <partial name="_TraceTable" model="@(new DiagnosticTraceTableViewModel("live-trace-heading", "Live Test Diagnostic Trace Steps", liveResult.Steps))" />
-        </section>
-    }
-
-    @if (agentInfo is not null)
-    {
-        <section class="card" aria-labelledby="agent-file-heading">
-            <div class="card-header">
-                <div>
-                    <h2 id="agent-file-heading" class="card-title">Mode 1 Vault Agent File Inspection (<code>appsettings.vault.json</code>)</h2>
-                    <p class="card-subtitle">Inspected directly on disk via <code>IVaultAgentFileInspector</code> without calling Vault API</p>
-                </div>
-                <span class="@(agentInfo.HasSecretMessage ? "status-pill status-pill--pass" : "status-pill status-pill--fail")">
-                    @(agentInfo.HasSecretMessage ? "VALID SECRET" : "MISSING / INVALID")
-                </span>
-            </div>
-
-            <dl class="kv-list">
-                <div class="kv-item">
-                    <dt>Resolved Path</dt>
-                    <dd class="mono">@(string.IsNullOrWhiteSpace(agentInfo.ResolvedPath) ? "(not configured)" : agentInfo.ResolvedPath)</dd>
-                </div>
-                <div class="kv-item">
-                    <dt>File Exists</dt>
-                    <dd>@(agentInfo.Exists ? "Yes" : "No")</dd>
-                </div>
-                <div class="kv-item">
-                    <dt>Last Modified (UTC)</dt>
-                    <dd class="mono">@(agentInfo.LastModifiedUtc?.ToString("yyyy-MM-dd HH:mm:ss 'UTC'") ?? "(n/a)")</dd>
-                </div>
-                <div class="kv-item">
-                    <dt>Valid JSON</dt>
-                    <dd>@(agentInfo.IsValidJson ? "Yes" : "No")</dd>
-                </div>
-                <div class="kv-item">
-                    <dt>Has Secret Message</dt>
-                    <dd>@(agentInfo.HasSecretMessage ? "Yes" : "No")</dd>
-                </div>
-                <div class="kv-item">
-                    <dt>Service Identity / Rendered By</dt>
-                    <dd class="mono">@(string.IsNullOrWhiteSpace(agentInfo.ServiceIdentity) ? "(n/a)" : agentInfo.ServiceIdentity) / @(string.IsNullOrWhiteSpace(agentInfo.RenderedBy) ? "(n/a)" : agentInfo.RenderedBy)</dd>
-                </div>
-                <div class="kv-item" style="grid-column: 1 / -1;">
-                    <dt>Inspection Detail</dt>
-                    <dd class="mono">@agentInfo.Detail</dd>
-                </div>
-            </dl>
         </section>
     }
 

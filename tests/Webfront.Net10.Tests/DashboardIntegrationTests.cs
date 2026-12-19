@@ -1,10 +1,13 @@
 using System.Net;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using Webfront.Net10.Configuration;
 using Webfront.Net10.Models;
 using Webfront.Net10.Options;
 using Webfront.Net10.Services;
@@ -14,6 +17,7 @@ namespace Webfront.Net10.Tests;
 public sealed class DashboardIntegrationTests : IDisposable
 {
     private readonly string _tempDir;
+    private const string PfxPassword = "integration-pfx-pass";
 
     public DashboardIntegrationTests()
     {
@@ -30,7 +34,7 @@ public sealed class DashboardIntegrationTests : IDisposable
     }
 
     [Fact]
-    public async Task LocalMode_GetIndexAndApiStatus_ReturnsLocalDevSnapshot()
+    public async Task LocalMode_GetIndexAndApiStatus_ReturnsLocalDevSnapshotWithoutLegacyUi()
     {
         await using var factory = new WebApplicationFactory<Program>()
             .WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
@@ -41,10 +45,11 @@ public sealed class DashboardIntegrationTests : IDisposable
         Assert.Equal(HttpStatusCode.OK, indexResponse.StatusCode);
         var html = await indexResponse.Content.ReadAsStringAsync();
 
-        Assert.Contains("Vault Hybrid Diagnostic Dashboard", html, StringComparison.Ordinal);
+        Assert.Contains("Direct mTLS (PKCS#12 .pfx) Diagnostic Dashboard", html, StringComparison.Ordinal);
         Assert.Contains("LOCAL DEV", html, StringComparison.Ordinal);
         Assert.Contains("\"\" (empty string)", html, StringComparison.Ordinal);
         Assert.Contains("[Local Dev] Loaded from appsettings.Development.json", html, StringComparison.Ordinal);
+        AssertNoLegacyUiStrings(html);
 
         var statusResponse = await client.GetAsync("/api/status");
         Assert.Equal(HttpStatusCode.OK, statusResponse.StatusCode);
@@ -52,6 +57,7 @@ public sealed class DashboardIntegrationTests : IDisposable
         using var doc = JsonDocument.Parse(await statusResponse.Content.ReadAsStringAsync());
         Assert.Equal("Development", doc.RootElement.GetProperty("environmentName").GetString());
         Assert.Equal("Local", doc.RootElement.GetProperty("mode").GetString());
+        Assert.Equal("None", doc.RootElement.GetProperty("certSource").GetString());
         Assert.Equal("LocalDev", doc.RootElement.GetProperty("authStatus").GetString());
         Assert.Equal(string.Empty, doc.RootElement.GetProperty("baselineSecretMessage").GetString());
         Assert.Contains("Local Dev", doc.RootElement.GetProperty("effectiveSecretMessage").GetString(), StringComparison.Ordinal);
@@ -59,26 +65,34 @@ public sealed class DashboardIntegrationTests : IDisposable
     }
 
     [Fact]
-    public async Task VaultAgentMode_ValidRenderedFile_ReturnsPassWithoutCallingVaultApi()
+    public async Task DirectMtlsMode_WhenStartupSucceeds_ReturnsPassSnapshot()
     {
-        var agentFile = Path.Combine(_tempDir, "appsettings.vault.json");
-        File.WriteAllText(agentFile, """
-            {
-              "AppSettings": {
-                "VaultSecretMessage": "Vault Agent Integration Secret",
-                "VaultSecretSource": "HashiCorp Vault 1.21.4 KV v2",
-                "VaultServiceIdentity": "webfront-net10.iis.local",
-                "VaultRenderedBy": "HashiCorp Vault Agent 1.21.4"
-              }
-            }
-            """);
-
         await using var factory = new WebApplicationFactory<Program>()
             .WithWebHostBuilder(builder =>
             {
                 builder.UseEnvironment("Production");
-                builder.UseSetting("Vault:Mode", VaultModes.VaultAgent);
-                builder.UseSetting("Vault:AgentRenderedFilePath", agentFile);
+                builder.UseSetting("Vault:Mode", VaultModes.DirectMtls);
+                builder.ConfigureServices(services =>
+                {
+                    services.AddSingleton(sp =>
+                    {
+                        var store = new StartupVaultDiagnosticStore();
+                        store.Update(new StartupVaultDiagnosticState(
+                            Mode: VaultMode.DirectMtls,
+                            CertSource: VaultDirectMtlsClient.Pkcs12FileCertSource,
+                            AuthStatus: VaultAuthStatus.Pass,
+                            DirectVaultApiCalled: true,
+                            TraceSteps:
+                            [
+                                new DiagnosticTraceStep("Result / Fallback", "Pass", 12, "Startup OK", DateTimeOffset.UtcNow)
+                            ],
+                            ErrorSummary: null,
+                            CapturedAtUtc: DateTimeOffset.UtcNow));
+                        return store;
+                    });
+                });
+                builder.UseSetting("AppSettings:VaultSecretMessage", "Direct mTLS Startup Pass Secret");
+                builder.UseSetting("AppSettings:VaultSecretSource", "HashiCorp Vault 1.21.4 KV v2");
             });
 
         using var client = factory.CreateClient();
@@ -87,52 +101,20 @@ public sealed class DashboardIntegrationTests : IDisposable
         Assert.Equal(HttpStatusCode.OK, indexResponse.StatusCode);
         var html = await indexResponse.Content.ReadAsStringAsync();
 
-        Assert.Contains("Vault Agent Integration Secret", html, StringComparison.Ordinal);
-        Assert.Contains("VALID SECRET", html, StringComparison.Ordinal);
-        Assert.Contains(agentFile, html, StringComparison.Ordinal);
+        Assert.Contains("DirectMtls", html, StringComparison.Ordinal);
+        Assert.Contains(VaultDirectMtlsClient.Pkcs12FileCertSource, html, StringComparison.Ordinal);
+        Assert.Contains("PASS", html, StringComparison.Ordinal);
+        Assert.Contains("Direct mTLS Startup Pass Secret", html, StringComparison.Ordinal);
+        AssertNoLegacyUiStrings(html);
 
         var statusResponse = await client.GetAsync("/api/status");
         Assert.Equal(HttpStatusCode.OK, statusResponse.StatusCode);
 
         using var doc = JsonDocument.Parse(await statusResponse.Content.ReadAsStringAsync());
-        Assert.Equal("VaultAgent", doc.RootElement.GetProperty("mode").GetString());
+        Assert.Equal("DirectMtls", doc.RootElement.GetProperty("mode").GetString());
+        Assert.Equal(VaultDirectMtlsClient.Pkcs12FileCertSource, doc.RootElement.GetProperty("certSource").GetString());
         Assert.Equal("Pass", doc.RootElement.GetProperty("authStatus").GetString());
-        Assert.Equal(string.Empty, doc.RootElement.GetProperty("baselineSecretMessage").GetString());
-        Assert.Equal("Vault Agent Integration Secret", doc.RootElement.GetProperty("effectiveSecretMessage").GetString());
-        Assert.False(doc.RootElement.GetProperty("directVaultApiCalled").GetBoolean());
-    }
-
-    [Fact]
-    public async Task VaultAgentMode_MissingRenderedFile_ReturnsOkWithFailAndEmptyFallback()
-    {
-        var missingAgentFile = Path.Combine(_tempDir, "missing.appsettings.vault.json");
-
-        await using var factory = new WebApplicationFactory<Program>()
-            .WithWebHostBuilder(builder =>
-            {
-                builder.UseEnvironment("Production");
-                builder.UseSetting("Vault:Mode", VaultModes.VaultAgent);
-                builder.UseSetting("Vault:AgentRenderedFilePath", missingAgentFile);
-            });
-
-        using var client = factory.CreateClient();
-
-        var indexResponse = await client.GetAsync("/");
-        Assert.Equal(HttpStatusCode.OK, indexResponse.StatusCode);
-        var html = await indexResponse.Content.ReadAsStringAsync();
-
-        Assert.Contains("FAIL", html, StringComparison.Ordinal);
-        Assert.Contains("Fallback to appsettings.json", html, StringComparison.Ordinal);
-        Assert.Contains("MISSING / INVALID", html, StringComparison.Ordinal);
-
-        var statusResponse = await client.GetAsync("/api/status");
-        Assert.Equal(HttpStatusCode.OK, statusResponse.StatusCode);
-
-        using var doc = JsonDocument.Parse(await statusResponse.Content.ReadAsStringAsync());
-        Assert.Equal("VaultAgent", doc.RootElement.GetProperty("mode").GetString());
-        Assert.Equal("Fail", doc.RootElement.GetProperty("authStatus").GetString());
-        Assert.Equal(string.Empty, doc.RootElement.GetProperty("effectiveSecretMessage").GetString());
-        Assert.False(doc.RootElement.GetProperty("directVaultApiCalled").GetBoolean());
+        Assert.True(doc.RootElement.GetProperty("directVaultApiCalled").GetBoolean());
     }
 
     [Fact]
@@ -155,90 +137,30 @@ public sealed class DashboardIntegrationTests : IDisposable
         var html = await indexResponse.Content.ReadAsStringAsync();
 
         Assert.Contains("DirectMtls", html, StringComparison.Ordinal);
+        Assert.Contains(VaultDirectMtlsClient.Pkcs12FileCertSource, html, StringComparison.Ordinal);
         Assert.Contains("FAIL", html, StringComparison.Ordinal);
         Assert.Contains("Fallback to appsettings.json", html, StringComparison.Ordinal);
         Assert.Contains("Startup Configuration Diagnostic Trace", html, StringComparison.Ordinal);
+        AssertNoLegacyUiStrings(html);
 
         var statusResponse = await client.GetAsync("/api/status");
         Assert.Equal(HttpStatusCode.OK, statusResponse.StatusCode);
 
         using var doc = JsonDocument.Parse(await statusResponse.Content.ReadAsStringAsync());
         Assert.Equal("DirectMtls", doc.RootElement.GetProperty("mode").GetString());
+        Assert.Equal(VaultDirectMtlsClient.Pkcs12FileCertSource, doc.RootElement.GetProperty("certSource").GetString());
         Assert.Equal("Fail", doc.RootElement.GetProperty("authStatus").GetString());
         Assert.Equal(string.Empty, doc.RootElement.GetProperty("effectiveSecretMessage").GetString());
     }
 
     [Fact]
-    public async Task PostHandlers_TestDirectNoCertAndInspectAgentFile_WithAntiforgeryToken_RenderLiveResultAndTrace()
-    {
-        var agentFile = Path.Combine(_tempDir, "live-inspect.appsettings.vault.json");
-        File.WriteAllText(agentFile, """
-            {
-              "AppSettings": {
-                "VaultSecretMessage": "Live Inspected Agent Secret",
-                "VaultSecretSource": "Vault Agent Rendered File",
-                "VaultServiceIdentity": "webfront-net10.iis.local",
-                "VaultRenderedBy": "HashiCorp Vault Agent 1.21.4"
-              }
-            }
-            """);
-
-        await using var factory = new WebApplicationFactory<Program>()
-            .WithWebHostBuilder(builder =>
-            {
-                builder.UseEnvironment("Development");
-                builder.UseSetting("Vault:AgentRenderedFilePath", agentFile);
-            });
-
-        using var client = factory.CreateClient();
-
-        // 1. GET / to acquire antiforgery cookie and hidden form token
-        var getResponse = await client.GetAsync("/");
-        Assert.Equal(HttpStatusCode.OK, getResponse.StatusCode);
-        var initialHtml = await getResponse.Content.ReadAsStringAsync();
-        var token = ExtractAntiforgeryToken(initialHtml);
-
-        // 2. POST ?handler=TestDirectNoCert
-        using var noCertContent = new FormUrlEncodedContent(
-        [
-            new KeyValuePair<string, string>("__RequestVerificationToken", token)
-        ]);
-        var noCertResponse = await client.PostAsync("/?handler=TestDirectNoCert", noCertContent);
-        Assert.Equal(HttpStatusCode.OK, noCertResponse.StatusCode);
-        var noCertHtml = await noCertResponse.Content.ReadAsStringAsync();
-
-        Assert.Contains("Live Test Result: Direct mTLS Live Test", noCertHtml, StringComparison.Ordinal);
-        Assert.Contains("No Client Certificate", noCertHtml, StringComparison.Ordinal);
-        Assert.Contains("Live Test Diagnostic Trace", noCertHtml, StringComparison.Ordinal);
-        Assert.Contains("Fallback to appsettings.json", noCertHtml, StringComparison.Ordinal);
-
-        // 3. POST ?handler=InspectAgentFile
-        var inspectToken = ExtractAntiforgeryToken(noCertHtml);
-        using var inspectContent = new FormUrlEncodedContent(
-        [
-            new KeyValuePair<string, string>("__RequestVerificationToken", inspectToken)
-        ]);
-        var inspectResponse = await client.PostAsync("/?handler=InspectAgentFile", inspectContent);
-        Assert.Equal(HttpStatusCode.OK, inspectResponse.StatusCode);
-        var inspectHtml = await inspectResponse.Content.ReadAsStringAsync();
-
-        Assert.Contains("Mode 1 Vault Agent File Inspection (appsettings.vault.json)", inspectHtml, StringComparison.Ordinal);
-        Assert.Contains("Live Inspected Agent Secret", inspectHtml, StringComparison.Ordinal);
-        Assert.Contains("Direct Vault API Called: <strong>No</strong>", inspectHtml, StringComparison.Ordinal);
-        Assert.Contains("Vault API Bypass Check", inspectHtml, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task KubernetesAuthMode_WhenTokenMissing_ReturnsOkWithFailStatusAndTrace()
+    public async Task InvalidMode_ReturnsOkWithFailStatusAndUnknownCertSource()
     {
         await using var factory = new WebApplicationFactory<Program>()
             .WithWebHostBuilder(builder =>
             {
                 builder.UseEnvironment("Production");
-                builder.UseSetting("Vault:Mode", VaultModes.KubernetesAuth);
-                builder.UseSetting("Vault:Address", "https://127.0.0.1:59999");
-                builder.UseSetting("Vault:KubernetesTokenPath", Path.Combine(_tempDir, "missing-sa.token"));
-                builder.UseSetting("Vault:CaCertPath", Path.Combine(_tempDir, "missing-ca.crt"));
+                builder.UseSetting("Vault:Mode", "99");
             });
 
         using var client = factory.CreateClient();
@@ -247,142 +169,139 @@ public sealed class DashboardIntegrationTests : IDisposable
         Assert.Equal(HttpStatusCode.OK, indexResponse.StatusCode);
         var html = await indexResponse.Content.ReadAsStringAsync();
 
-        Assert.Contains("KubernetesAuth", html, StringComparison.Ordinal);
-        Assert.Contains("KubernetesServiceAccount", html, StringComparison.Ordinal);
         Assert.Contains("FAIL", html, StringComparison.Ordinal);
-        Assert.Contains("Fallback to appsettings.json", html, StringComparison.Ordinal);
-        Assert.Contains("Startup Configuration Diagnostic Trace", html, StringComparison.Ordinal);
+        Assert.Contains("Unknown", html, StringComparison.Ordinal);
+        Assert.Contains("Unrecognized Vault:Mode", html, StringComparison.Ordinal);
+        AssertNoLegacyUiStrings(html);
 
         var statusResponse = await client.GetAsync("/api/status");
         Assert.Equal(HttpStatusCode.OK, statusResponse.StatusCode);
 
         using var doc = JsonDocument.Parse(await statusResponse.Content.ReadAsStringAsync());
-        Assert.Equal("KubernetesAuth", doc.RootElement.GetProperty("mode").GetString());
-        Assert.Equal("KubernetesServiceAccount", doc.RootElement.GetProperty("certSource").GetString());
+        Assert.Equal("99", doc.RootElement.GetProperty("mode").GetString());
+        Assert.Equal("Unknown", doc.RootElement.GetProperty("certSource").GetString());
         Assert.Equal("Fail", doc.RootElement.GetProperty("authStatus").GetString());
-        Assert.Equal(string.Empty, doc.RootElement.GetProperty("effectiveSecretMessage").GetString());
+        Assert.False(doc.RootElement.GetProperty("directVaultApiCalled").GetBoolean());
     }
 
     [Fact]
-    public async Task PostHandlers_TestKubernetesAuthorizedUnauthorizedAndMissingToken_WithAntiforgeryToken_RenderLiveResultAndTrace()
+    public async Task PostHandlers_TestDirectAuthorizedUnauthorizedAndNoCert_WithAntiforgeryToken_RenderLiveResultAndTrace()
     {
-        var authJwt = CreateSampleJwt("system:serviceaccount:webfront:webfront-net10-sa");
-        var unauthJwt = CreateSampleJwt("system:serviceaccount:other:unauthorized-sa");
-        var authTokenPath = Path.Combine(_tempDir, "authorized.token");
-        var unauthTokenPath = Path.Combine(_tempDir, "unauthorized.token");
-        File.WriteAllText(authTokenPath, authJwt);
-        File.WriteAllText(unauthTokenPath, unauthJwt);
+        var authPfxPath = CreateSelfSignedPfx("CN=webfront-net10.iis.local", PfxPassword, "auth.pfx");
+        var unauthPfxPath = CreateSelfSignedPfx("CN=unauthorized-service.iis.local", PfxPassword, "unauth.pfx");
 
         await using var factory = new WebApplicationFactory<Program>()
             .WithWebHostBuilder(builder =>
             {
                 builder.UseEnvironment("Development");
                 builder.UseSetting("Vault:Address", "https://vault.local:8200");
-                builder.UseSetting("Vault:KubernetesTokenPath", authTokenPath);
-                builder.UseSetting("Vault:UnauthorizedKubernetesTokenPath", unauthTokenPath);
+                builder.UseSetting("Vault:ClientPfxPath", authPfxPath);
+                builder.UseSetting("Vault:ClientPfxPassword", PfxPassword);
+                builder.UseSetting("Vault:UnauthorizedPfxPath", unauthPfxPath);
+                builder.UseSetting("Vault:UnauthorizedPfxPassword", PfxPassword);
                 builder.UseSetting("Vault:CaCertPath", string.Empty);
                 builder.ConfigureServices(services =>
                 {
-                    services.AddSingleton<IVaultKubernetesAuthClient>(sp =>
-                        new VaultKubernetesAuthClient(
+                    services.AddSingleton<IVaultDirectMtlsClient>(sp =>
+                        new VaultDirectMtlsClient(
                             sp.GetRequiredService<IClientCertificateLoader>(),
-                            _tempDir,
-                            handlerFactory: (_, _) => new StubHttpMessageHandler(async (req, ct) =>
+                            handlerFactory: (clientCert, _, _) => new StubHttpMessageHandler((req, _) =>
                             {
-                                if (req.RequestUri!.AbsolutePath == "/v1/auth/kubernetes/login")
+                                if (req.RequestUri!.AbsolutePath == "/v1/auth/cert/login")
                                 {
-                                    var body = await req.Content!.ReadAsStringAsync(ct);
-                                    using var doc = JsonDocument.Parse(body);
-                                    var postedJwt = doc.RootElement.GetProperty("jwt").GetString();
-
-                                    if (postedJwt == authJwt)
+                                    if (clientCert is null)
                                     {
-                                        return JsonResponse(HttpStatusCode.OK, """
+                                        return Task.FromResult(JsonResponse(HttpStatusCode.BadRequest, """{"errors":["client certificate must be supplied"]}"""));
+                                    }
+
+                                    if (clientCert.Subject.Contains("webfront-net10.iis.local", StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        return Task.FromResult(JsonResponse(HttpStatusCode.OK, """
                                             {
                                               "auth": {
-                                                "client_token": "hvs.CAESITestIntegrationToken",
+                                                "client_token": "hvs.CAESIDashboardTestToken",
                                                 "policies": ["webfront-net10-read"]
                                               }
                                             }
-                                            """);
+                                            """));
                                     }
 
-                                    return JsonResponse(HttpStatusCode.BadRequest, """{"errors":["service account not authorized"]}""");
+                                    return Task.FromResult(JsonResponse(HttpStatusCode.Forbidden, """{"errors":["invalid certificate or no matching role"]}"""));
                                 }
 
                                 if (req.RequestUri.AbsolutePath == "/v1/secret/data/webfront-net10")
                                 {
-                                    return JsonResponse(HttpStatusCode.OK, """
+                                    return Task.FromResult(JsonResponse(HttpStatusCode.OK, """
                                         {
                                           "data": {
                                             "data": {
-                                              "VaultSecretMessage": "K8s Integration Secret",
+                                              "VaultSecretMessage": "Mode 3 PFX Integration Secret",
                                               "SecretSource": "HashiCorp Vault 1.21.4 KV v2"
                                             }
                                           }
                                         }
-                                        """);
+                                        """));
                                 }
 
-                                return JsonResponse(HttpStatusCode.NotFound, """{"errors":["not found"]}""");
+                                return Task.FromResult(JsonResponse(HttpStatusCode.NotFound, """{"errors":["not found"]}"""));
                             })));
                 });
             });
 
         using var client = factory.CreateClient();
 
-        // 1. GET / to acquire antiforgery token and confirm K8s buttons are rendered
+        // 1. GET / to acquire antiforgery token and confirm only Mode 3 PFX buttons are rendered
         var getResponse = await client.GetAsync("/");
         Assert.Equal(HttpStatusCode.OK, getResponse.StatusCode);
         var initialHtml = await getResponse.Content.ReadAsStringAsync();
-        Assert.Contains("Test Kubernetes Auth (Authorized SA)", initialHtml, StringComparison.Ordinal);
-        Assert.Contains("Test Kubernetes Auth (Unauthorized SA)", initialHtml, StringComparison.Ordinal);
-        Assert.Contains("Test Kubernetes Auth (Missing Token)", initialHtml, StringComparison.Ordinal);
+        Assert.Contains("Test Direct mTLS (Authorized .pfx)", initialHtml, StringComparison.Ordinal);
+        Assert.Contains("Test Direct mTLS (Unauthorized .pfx)", initialHtml, StringComparison.Ordinal);
+        Assert.Contains("Test Direct mTLS (No Client Cert)", initialHtml, StringComparison.Ordinal);
+        AssertNoLegacyUiStrings(initialHtml);
 
-        // 2. POST ?handler=TestKubernetesAuthorized
+        // 2. POST ?handler=TestDirectAuthorized
         var authToken = ExtractAntiforgeryToken(initialHtml);
         using var authContent = new FormUrlEncodedContent(
         [
             new KeyValuePair<string, string>("__RequestVerificationToken", authToken)
         ]);
-        var authResponse = await client.PostAsync("/?handler=TestKubernetesAuthorized", authContent);
+        var authResponse = await client.PostAsync("/?handler=TestDirectAuthorized", authContent);
         Assert.Equal(HttpStatusCode.OK, authResponse.StatusCode);
         var authHtml = await authResponse.Content.ReadAsStringAsync();
 
-        Assert.Contains("Live Test Result: Kubernetes Auth Live Test", authHtml, StringComparison.Ordinal);
-        Assert.Contains("Authorized ServiceAccount JWT", authHtml, StringComparison.Ordinal);
-        Assert.Contains("K8s Integration Secret", authHtml, StringComparison.Ordinal);
-        Assert.Contains("Kubernetes Auth Login", authHtml, StringComparison.Ordinal);
-        Assert.DoesNotContain(authJwt, authHtml, StringComparison.Ordinal);
-        Assert.DoesNotContain("hvs.CAESITestIntegrationToken", authHtml, StringComparison.Ordinal);
+        Assert.Contains("Live Test Result: Direct mTLS Live Test", authHtml, StringComparison.Ordinal);
+        Assert.Contains("Authorized .pfx", authHtml, StringComparison.Ordinal);
+        Assert.Contains("Mode 3 PFX Integration Secret", authHtml, StringComparison.Ordinal);
+        Assert.DoesNotContain("hvs.CAESIDashboardTestToken", authHtml, StringComparison.Ordinal);
+        Assert.DoesNotContain(PfxPassword, authHtml, StringComparison.Ordinal);
 
-        // 3. POST ?handler=TestKubernetesUnauthorized
-        var unauthFormToken = ExtractAntiforgeryToken(authHtml);
+        // 3. POST ?handler=TestDirectUnauthorized
+        var unauthToken = ExtractAntiforgeryToken(authHtml);
         using var unauthContent = new FormUrlEncodedContent(
         [
-            new KeyValuePair<string, string>("__RequestVerificationToken", unauthFormToken)
+            new KeyValuePair<string, string>("__RequestVerificationToken", unauthToken)
         ]);
-        var unauthResponse = await client.PostAsync("/?handler=TestKubernetesUnauthorized", unauthContent);
+        var unauthResponse = await client.PostAsync("/?handler=TestDirectUnauthorized", unauthContent);
         Assert.Equal(HttpStatusCode.OK, unauthResponse.StatusCode);
         var unauthHtml = await unauthResponse.Content.ReadAsStringAsync();
 
-        Assert.Contains("Unauthorized ServiceAccount JWT", unauthHtml, StringComparison.Ordinal);
-        Assert.Contains("service account not authorized", unauthHtml, StringComparison.Ordinal);
+        Assert.Contains("Unauthorized .pfx", unauthHtml, StringComparison.Ordinal);
+        Assert.Contains("invalid certificate or no matching role", unauthHtml, StringComparison.Ordinal);
         Assert.Contains("Fallback to appsettings.json", unauthHtml, StringComparison.Ordinal);
 
-        // 4. POST ?handler=TestKubernetesMissingToken
-        var missingFormToken = ExtractAntiforgeryToken(unauthHtml);
-        using var missingContent = new FormUrlEncodedContent(
+        // 4. POST ?handler=TestDirectNoCert
+        var noCertToken = ExtractAntiforgeryToken(unauthHtml);
+        using var noCertContent = new FormUrlEncodedContent(
         [
-            new KeyValuePair<string, string>("__RequestVerificationToken", missingFormToken)
+            new KeyValuePair<string, string>("__RequestVerificationToken", noCertToken)
         ]);
-        var missingResponse = await client.PostAsync("/?handler=TestKubernetesMissingToken", missingContent);
-        Assert.Equal(HttpStatusCode.OK, missingResponse.StatusCode);
-        var missingHtml = await missingResponse.Content.ReadAsStringAsync();
+        var noCertResponse = await client.PostAsync("/?handler=TestDirectNoCert", noCertContent);
+        Assert.Equal(HttpStatusCode.OK, noCertResponse.StatusCode);
+        var noCertHtml = await noCertResponse.Content.ReadAsStringAsync();
 
-        Assert.Contains("Missing ServiceAccount Token", missingHtml, StringComparison.Ordinal);
-        Assert.Contains("ServiceAccount Token Load", missingHtml, StringComparison.Ordinal);
-        Assert.Contains("Direct Vault API Called: <strong>No</strong>", missingHtml, StringComparison.Ordinal);
+        Assert.Contains("No Client Certificate", noCertHtml, StringComparison.Ordinal);
+        Assert.Contains("client certificate must be supplied", noCertHtml, StringComparison.Ordinal);
+        Assert.Contains("Live Test Diagnostic Trace", noCertHtml, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -398,6 +317,19 @@ public sealed class DashboardIntegrationTests : IDisposable
         Assert.Contains("An error occurred while processing your request", html, StringComparison.Ordinal);
     }
 
+    private static void AssertNoLegacyUiStrings(string html)
+    {
+        Assert.DoesNotContain("VaultAgent", html, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Vault Agent", html, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("WindowsStore", html, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Windows Store", html, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("KubernetesAuth", html, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Kubernetes Auth", html, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("auth/kubernetes", html, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("InspectAgentFile", html, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("TestDirectWindowsStore", html, StringComparison.OrdinalIgnoreCase);
+    }
+
     private static string ExtractAntiforgeryToken(string html)
     {
         var match = Regex.Match(
@@ -409,22 +341,14 @@ public sealed class DashboardIntegrationTests : IDisposable
         return !string.IsNullOrEmpty(match.Groups[1].Value) ? match.Groups[1].Value : match.Groups[2].Value;
     }
 
-    private static string CreateSampleJwt(string subject)
+    private string CreateSelfSignedPfx(string subjectName, string password, string fileName)
     {
-        var headerJson = """{"alg":"RS256","typ":"JWT"}""";
-        var payloadJson = JsonSerializer.Serialize(new
-        {
-            iss = "kubernetes/serviceaccount",
-            sub = subject
-        });
-
-        static string Base64UrlEncode(string input) =>
-            Convert.ToBase64String(Encoding.UTF8.GetBytes(input))
-                .TrimEnd('=')
-                .Replace('+', '-')
-                .Replace('/', '_');
-
-        return $"{Base64UrlEncode(headerJson)}.{Base64UrlEncode(payloadJson)}.c2lnbmF0dXJl";
+        using var rsa = RSA.Create(2048);
+        var request = new CertificateRequest(subjectName, rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        using var cert = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(30));
+        var path = Path.Combine(_tempDir, fileName);
+        File.WriteAllBytes(path, cert.Export(X509ContentType.Pkcs12, password));
+        return path;
     }
 
     private static HttpResponseMessage JsonResponse(HttpStatusCode statusCode, string json) =>
