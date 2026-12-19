@@ -10,5 +10,4 @@ public sealed record VaultDashboardSnapshot(
     string EffectiveSecretSource,
     VaultAuthStatus AuthStatus,
     bool DirectVaultApiCalled,
-    IReadOnlyList<DiagnosticTraceStep> StartupTraceSteps,
-    VaultAgentFileInfo? AgentFileInfo);
+    IReadOnlyList<DiagnosticTraceStep> StartupTraceSteps);

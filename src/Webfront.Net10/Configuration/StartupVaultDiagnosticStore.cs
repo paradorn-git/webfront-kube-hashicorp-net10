@@ -1,5 +1,6 @@
 using Webfront.Net10.Models;
 using Webfront.Net10.Options;
+using Webfront.Net10.Services;
 
 namespace Webfront.Net10.Configuration;
 
@@ -10,7 +11,6 @@ public sealed record StartupVaultDiagnosticState(
     bool DirectVaultApiCalled,
     IReadOnlyList<DiagnosticTraceStep> TraceSteps,
     string? ErrorSummary,
-    VaultAgentFileInfo? AgentFileInfo,
     DateTimeOffset CapturedAtUtc);
 
 public sealed class StartupVaultDiagnosticStore
@@ -18,13 +18,12 @@ public sealed class StartupVaultDiagnosticStore
     private readonly Lock _sync = new();
 
     private StartupVaultDiagnosticState _state = new(
-        Mode: VaultMode.VaultAgent,
-        CertSource: CertSources.File,
+        Mode: VaultMode.DirectMtls,
+        CertSource: VaultDirectMtlsClient.WindowsStoreCertSource,
         AuthStatus: VaultAuthStatus.Fail,
         DirectVaultApiCalled: false,
         TraceSteps: Array.Empty<DiagnosticTraceStep>(),
         ErrorSummary: "Startup diagnostics have not been captured yet.",
-        AgentFileInfo: null,
         CapturedAtUtc: DateTimeOffset.UtcNow);
 
     public void Update(StartupVaultDiagnosticState state)
