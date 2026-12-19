@@ -1,3 +1,5 @@
+# Mode 3 (Direct mTLS + PKCS#12 .pfx File): Unseals the local Docker Vault container ('webfront-vault')
+# using the git-ignored key material in vault/init/init-keys.json.
 [CmdletBinding()]
 param()
 

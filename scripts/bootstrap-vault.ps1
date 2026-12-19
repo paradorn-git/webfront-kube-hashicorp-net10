@@ -1,3 +1,6 @@
+# Mode 3 (Direct mTLS + PKCS#12 .pfx File): Starts Vault 1.21.4, initializes/unseals,
+# enables KV v2 ('secret/webfront-net10'), writes 'webfront-net10-read' policy, and configures
+# 'auth/cert' for CN=webfront-net10.iis.local. Verifies authorized/unauthorized .pfx mTLS logins.
 [CmdletBinding()]
 param(
     [switch]$ForceCerts,
