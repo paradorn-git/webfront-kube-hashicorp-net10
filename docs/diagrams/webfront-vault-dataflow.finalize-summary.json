@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "dataflow",
+  "quality": "showcase",
+  "specification": {
+    "path": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\webfront-vault-dataflow.json",
+    "sha256": "579e33310ef2b6e911ef759509c53fc353c968a575cda2a156fe0c28da6f95b0",
+    "bytes": 9199
+  },
+  "artifact": {
+    "path": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\webfront-vault-dataflow.html",
+    "sha256": "0d73c977ba361dfbd49b9249755e58f70587e0cf253e98d0555fca4775ef119d",
+    "bytes": 1257610
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\webfront-vault-dataflow.finalize.json",
+    "summaryReceipt": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\webfront-vault-dataflow.finalize-summary.json",
+    "browserCheckReceipt": "D:\\Github\\Webfront-Net10\\docs\\diagrams\\webfront-vault-dataflow.browser-check.json"
+  },
+  "update": {
+    "status": "current",
+    "installedVersion": "3.4.0",
+    "availableVersion": "3.4.0",
+    "releaseNotes": null,
+    "checkedAt": "2026-12-19T01:52:00.365Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  },
+  "visualReview": "not-requested",
+  "durationMs": 2273,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  }
+}

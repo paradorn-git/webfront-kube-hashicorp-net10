@@ -1,0 +1,217 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "สถาปัตยกรรม Webfront (.NET 10 on IIS) + HashiCorp Vault 1.21.4",
+    "locale": "th",
+    "output": "docs/diagrams/webfront-vault-architecture.html",
+    "quality_profile": "showcase"
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "browser",
+      "type": "frontend",
+      "icon": "globe",
+      "label": "Browser / ผู้ใช้",
+      "sublabel": "Razor Pages UI",
+      "detail": "เรียกดูหน้า Dashboard เพื่อเปรียบเทียบค่าว่างจาก appsettings.json กับค่า Secret จาก Vault และกดทดสอบ Auth Pass / Fail แบบสดๆ"
+    },
+    {
+      "id": "webfront",
+      "type": "backend",
+      "icon": "server",
+      "label": "Webfront .NET 10",
+      "sublabel": "IIS + IConfiguration",
+      "detail": "แอป ASP.NET Core .NET 10 (Framework-dependent) รันบน IIS ผ่าน AspNetCoreModuleV2 โหลดค่าตอน Startup และมีหน้า Live Test Dashboard"
+    },
+    {
+      "id": "appsettings",
+      "type": "database",
+      "icon": "doc",
+      "label": "appsettings.json",
+      "sublabel": "ค่าว่าง + Local Dev",
+      "detail": "เก็บตัวแปรค่าว่าง (VaultSecretMessage = \"\") และค่า Local Dev (appsettings.Development.json / user-secrets) ใช้เป็น Fallback ทันทีเมื่อ Authen ไม่ผ่าน"
+    },
+    {
+      "id": "vault_json",
+      "type": "database",
+      "icon": "doc",
+      "label": "appsettings.vault.json",
+      "sublabel": "Render จาก Agent",
+      "detail": "ไฟล์ config ที่ Vault Agent render ให้อัตโนมัติ แอป .NET 10 อ่านผ่าน IConfiguration (reloadOnChange: true) โดยตัวแอปไม่ต้องยิง Vault API"
+    },
+    {
+      "id": "vault_agent",
+      "type": "backend",
+      "icon": "sync",
+      "label": "Vault Agent 1.21.4",
+      "sublabel": "vault.exe (Mode 1)",
+      "detail": "รันบน Windows Host / Windows Service ถือ Client Cert ไป Authen กับ Vault และ render ค่า Secret ลง appsettings.vault.json"
+    },
+    {
+      "id": "client_cert",
+      "type": "security",
+      "icon": "key",
+      "label": "Service Client Cert",
+      "sublabel": "1 Service / 1 Cert",
+      "detail": "Client Cert แยกตาม IIS Service (CN=webfront-net10.iis.local) โหลดได้ทั้งจากไฟล์ .pfx/.crt และ Windows Cert Store (LocalMachine\\My) พร้อม Unauthorized Cert สำหรับทดสอบ Auth Fail"
+    },
+    {
+      "id": "root_ca",
+      "type": "security",
+      "icon": "lock",
+      "label": "Local Root CA",
+      "sublabel": "CA เดียวคุมทุก Service",
+      "detail": "CA ตัวเดียวที่เซ็นทั้ง Server Cert ของ Vault (localhost) และ Client Cert ของแต่ละ IIS Service ทำให้ฝั่ง Vault ไม่ต้องเก็บ Cert รายแอป"
+    },
+    {
+      "id": "vault_server",
+      "type": "security",
+      "icon": "security",
+      "label": "Vault 1.21.4 (auth/cert)",
+      "sublabel": "HTTPS + mTLS :8200",
+      "detail": "HashiCorp Vault 1.21.4 Server Mode บน Docker Compose ตรวจ Client Cert ผ่าน Root CA + allowed_common_names และผูก Least-Privilege Policy; ปฏิเสธ Unauthorized Cert (403)"
+    },
+    {
+      "id": "vault_kv",
+      "type": "database",
+      "icon": "database",
+      "label": "Vault KV v2 Storage",
+      "sublabel": "File/Raft Persist",
+      "detail": "เก็บ Secret Key/Value ของ Webfront .NET 10 แบบถาวรด้วย File/Raft Storage ไม่หายเมื่อ restart container"
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Windows Host + IIS",
+      "wraps": [
+        "webfront",
+        "appsettings",
+        "vault_json",
+        "vault_agent",
+        "client_cert"
+      ]
+    },
+    {
+      "kind": "security-group",
+      "label": "Docker Compose (Vault 1.21.4)",
+      "wraps": [
+        "vault_server",
+        "vault_kv"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "ui_req",
+      "from": "browser",
+      "to": "webfront",
+      "label": "HTTP Request",
+      "variant": "emphasis"
+    },
+    {
+      "id": "ui_res",
+      "from": "webfront",
+      "to": "browser",
+      "label": "Secret / Fallback"
+    },
+    {
+      "id": "base_read",
+      "from": "appsettings",
+      "to": "webfront",
+      "label": "ค่าว่าง / Dev"
+    },
+    {
+      "id": "agent_render",
+      "from": "vault_agent",
+      "to": "vault_json",
+      "label": "Render Secret",
+      "variant": "emphasis"
+    },
+    {
+      "id": "mode1_reload",
+      "from": "vault_json",
+      "to": "webfront",
+      "label": "Mode 1: Reload",
+      "variant": "emphasis"
+    },
+    {
+      "id": "cert_to_agent",
+      "from": "client_cert",
+      "to": "vault_agent",
+      "label": "Cert (.pfx)",
+      "variant": "security"
+    },
+    {
+      "id": "cert_to_app",
+      "from": "client_cert",
+      "to": "webfront",
+      "label": "Mode 2: .pfx / Store",
+      "variant": "security"
+    },
+    {
+      "id": "mode1_auth",
+      "from": "vault_agent",
+      "to": "vault_server",
+      "label": "Mode 1: mTLS",
+      "variant": "security"
+    },
+    {
+      "id": "mode2_auth",
+      "from": "webfront",
+      "to": "vault_server",
+      "label": "Mode 2: Direct mTLS",
+      "variant": "security"
+    },
+    {
+      "id": "ca_sign_client",
+      "from": "root_ca",
+      "to": "client_cert",
+      "label": "เซ็น Client Cert",
+      "variant": "dashed"
+    },
+    {
+      "id": "ca_trust_vault",
+      "from": "root_ca",
+      "to": "vault_server",
+      "label": "Trust CA + Server Cert",
+      "variant": "dashed"
+    },
+    {
+      "id": "vault_read_kv",
+      "from": "vault_server",
+      "to": "vault_kv",
+      "label": "Policy ผ่าน → KV v2",
+      "variant": "emphasis"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Mode 1 vs Mode 2 (IIS)",
+      "items": [
+        "Mode 1 (แนะนำสำหรับ Prod): Vault Agent ถือ Client Cert และ render appsettings.vault.json แอป .NET 10 ไม่ต้องยิง Vault API",
+        "Mode 2 (Direct mTLS): .NET 10 ใช้ Native HttpClient โหลด Cert จากไฟล์ .pfx หรือ Windows Cert Store ยิง Vault โดยตรง"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Security & Auth Fail Fallback",
+      "items": [
+        "IIS ไม่ยิงเข้า Kubernetes API (:6443) ใช้ Vault auth/cert แทน โดย 1 Root CA คุมทุก Service",
+        "หาก Cert ผิด CN / ไม่มีสิทธิ์ (403) หรือ Agent หยุด แอปไม่ crash และ Fallback แสดงค่าว่างจาก appsettings.json"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Local Dev Experience",
+      "items": [
+        "โหมด Development (Vault:Mode=Local) รัน dotnet run ได้ทันทีด้วย appsettings.Development.json โดยไม่ต้องเปิด Docker หรือ Vault"
+      ]
+    }
+  ]
+}
