@@ -2,9 +2,9 @@
 log_id: LOG-20261219-018
 date: 2026-12-19
 title: "Mode 3 Feature 2: Trim Scripts, Docs & E2E Verification to Direct mTLS + PKCS#12 .pfx File (PR #16)"
-status: Pending Approval
-approved_by: ""
-approved_at: ""
+status: Approved
+approved_by: "User"
+approved_at: "2026-12-19"
 ---
 
 # LOG-20261219-018: Mode 3 Feature 2 — Trim Scripts, Docs & E2E Verification to Direct mTLS + PKCS#12 `.pfx` File (`PR #16`)
@@ -21,7 +21,7 @@ approved_at: ""
 - [x] Review PR #16 (0 defects, dead-ref scan & `hvs.` token scan clean) และ Merge เข้า `mode2-direct-mtls-pfx` (`5a30f22`)
 - [x] Verify อิสระบน `D:\Github\Webfront-Net10`: AST parse (`6/6`, `0` errors), IIS `-DryRun` (Exit `0`), และ live `scripts/verify-e2e.ps1 -LivePort 5087` (**`4/4 PASS`**, `0` leftover listeners)
 - [x] เก็บหลักฐาน (Evidence) และบันทึก Issue, Resolution และ Learning เรียบร้อย
-- [ ] ได้รับการอนุมัติ (Approved) จากผู้ใช้งานเพื่อปิด Mode 3 (`mode2-direct-mtls-pfx`)
+- [x] ได้รับการอนุมัติ (Approved) จากผู้ใช้งานเพื่อปิด Mode 3 (`mode2-direct-mtls-pfx`)
 
 ## 2. Testing
 | Test / Check | Command / Method | Result | Notes |
@@ -72,7 +72,7 @@ None — PowerShell AST (`6/6`), dead-reference scan, IIS dry-runs, และ E2
 - **Result**: `Approved (Merged)` — 0 defects, 6/6 PS AST OK, dry-runs PASS, live E2E 4/4 PASS on `D:\Github\Webfront-Net10`, strict scope & secret hygiene confirmed.
 
 ## 7. Approval
-- **Status**: `Pending`
+- **Status**: `Approved`
 - **Reviewer**: `User`
-- **Approved At**: `-`
-- **Notes**: รอการยืนยันจากผู้ใช้งานเพื่อปิด Feature 2 (`LOG-20261219-018`) และปิดงาน **Mode 3 (`mode2-direct-mtls-pfx`)**
+- **Approved At**: `2026-12-19`
+- **Notes**: Approved by user. Mode 3 (`mode2-direct-mtls-pfx`) closed.
