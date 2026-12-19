@@ -72,6 +72,9 @@ public sealed class DashboardIntegrationTests : IDisposable
             {
                 builder.UseEnvironment("Production");
                 builder.UseSetting("Vault:Mode", VaultModes.DirectMtls);
+                builder.UseSetting("Vault:Address", "https://127.0.0.1:59999");
+                builder.UseSetting("Vault:ClientPfxPath", Path.Combine(_tempDir, "missing.pfx"));
+                builder.UseSetting("Vault:CaCertPath", Path.Combine(_tempDir, "missing-ca.crt"));
                 builder.ConfigureServices(services =>
                 {
                     services.AddSingleton(sp =>
