@@ -8,8 +8,8 @@
 | Task | Feature Branch | PR | Review Rounds | Merge Commit (`main`) | Work Log | Status | Key Evidence |
 | :--- | :--- | :--- | :---: | :--- | :--- | :--- | :--- |
 | 1. ADRs & Foundation | `feat/adr-and-foundation` (deleted) | [#1](https://github.com/paradorn-git/webfront-kube-hashicorp-net10/pull/1) | 1 | `e4529e5` | [LOG-20261219-002](./work-logs/LOG-20261219-002-adr-and-foundation.md) | `DONE` | 4 ADRs + `README.md` + `.gitignore` verified via `git check-ignore` |
-| 2. Vault 1.21.4 Docker + PKI Bootstrap | `feat/vault-docker-pki-bootstrap` | - | - | - | `LOG-20261219-003` | `IN_PROGRESS` | - |
-| 3. Mode 1: Vault Agent (`vault.exe` 1.21.4) | `feat/vault-agent-mode1` | - | - | - | `LOG-20261219-004` | `PENDING` | - |
+| 2. Vault 1.21.4 Docker + PKI Bootstrap | `feat/vault-docker-pki-bootstrap` (deleted) | [#2](https://github.com/paradorn-git/webfront-kube-hashicorp-net10/pull/2) | 1 | `8e59f6b` | [LOG-20261219-003](./work-logs/LOG-20261219-003-vault-docker-pki-bootstrap.md) | `DONE` | Vault `1.21.4` HTTPS/mTLS + Auth Pass (200) / Reject (400) + Restart Persistence |
+| 3. Mode 1: Vault Agent (`vault.exe` 1.21.4) | `feat/vault-agent-mode1` | - | - | - | `LOG-20261219-004` | `IN_PROGRESS` | - |
 | 4. Webfront `.NET 10` Core & Config Pipeline | `feat/webfront-net10-core-config` | - | - | - | `LOG-20261219-005` | `PENDING` | - |
 | 5. Webfront `.NET 10` Hybrid Dashboard UI | `feat/webfront-net10-dashboard-ui` | - | - | - | `LOG-20261219-006` | `PENDING` | - |
 | 6. IIS Deployment & NTFS ACL Scripts | `feat/iis-deployment-scripts` | - | - | - | `LOG-20261219-007` | `PENDING` | - |
