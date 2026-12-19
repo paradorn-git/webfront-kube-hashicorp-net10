@@ -1,0 +1,12 @@
+services:
+  vault:
+    image: hashicorp/vault:1.21.4
+    container_name: webfront-vault
+    ports:
+      - "8200:8200"
+    volumes:
+      - ./vault/config:/vault/config:ro
+      - ./certs:/vault/certs:ro
+      - ./vault/data:/vault/data
+    command: vault server -config=/vault/config/vault.hcl
+    restart: unless-stopped
