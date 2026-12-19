@@ -33,12 +33,26 @@ public sealed class VaultStatusService : IVaultStatusService
     public VaultDashboardSnapshot GetSnapshot()
     {
         var vaultOptions = _vaultOptionsMonitor.CurrentValue;
-        var mode = vaultOptions.ResolveMode();
         var startupState = _diagnosticStore.GetState();
 
         var baselineSecretMessage = ReadBaselineSecretMessageFromAppSettings();
         var effectiveSecretMessage = _configuration[$"{AppSettingsOptions.SectionName}:{nameof(AppSettingsOptions.VaultSecretMessage)}"] ?? string.Empty;
         var effectiveSecretSource = _configuration[$"{AppSettingsOptions.SectionName}:{nameof(AppSettingsOptions.VaultSecretSource)}"] ?? string.Empty;
+
+        if (!vaultOptions.TryParseMode(out var mode))
+        {
+            return new VaultDashboardSnapshot(
+                EnvironmentName: _hostEnvironment.EnvironmentName,
+                Mode: vaultOptions.Mode,
+                VaultAddress: vaultOptions.Address,
+                BaselineSecretMessage: baselineSecretMessage,
+                EffectiveSecretMessage: effectiveSecretMessage,
+                EffectiveSecretSource: effectiveSecretSource,
+                AuthStatus: VaultAuthStatus.Fail,
+                DirectVaultApiCalled: false,
+                StartupTraceSteps: startupState.TraceSteps,
+                AgentFileInfo: null);
+        }
 
         VaultAgentFileInfo? liveAgentFileInfo = null;
         VaultAuthStatus authStatus;
@@ -56,32 +70,20 @@ public sealed class VaultStatusService : IVaultStatusService
                     : VaultAuthStatus.Fail;
                 break;
 
-            case VaultMode.DirectMtls:
-            case VaultMode.KubernetesAuth:
-                authStatus = startupState.AuthStatus == VaultAuthStatus.Pass && !string.IsNullOrWhiteSpace(effectiveSecretMessage)
-                    ? VaultAuthStatus.Pass
-                    : VaultAuthStatus.Fail;
-                break;
-
             default:
                 authStatus = VaultAuthStatus.Fail;
                 break;
         }
 
-        var effectiveCertSource = mode == VaultMode.KubernetesAuth
-            ? "KubernetesServiceAccount"
-            : vaultOptions.ResolveCertSource().ToString();
-
         return new VaultDashboardSnapshot(
             EnvironmentName: _hostEnvironment.EnvironmentName,
             Mode: mode.ToString(),
-            CertSource: effectiveCertSource,
             VaultAddress: vaultOptions.Address,
             BaselineSecretMessage: baselineSecretMessage,
             EffectiveSecretMessage: effectiveSecretMessage,
             EffectiveSecretSource: effectiveSecretSource,
             AuthStatus: authStatus,
-            DirectVaultApiCalled: startupState.DirectVaultApiCalled,
+            DirectVaultApiCalled: false,
             StartupTraceSteps: startupState.TraceSteps,
             AgentFileInfo: liveAgentFileInfo ?? startupState.AgentFileInfo);
     }

@@ -12,83 +12,35 @@ namespace Webfront.Net10.Pages;
 public sealed class IndexModel : PageModel
 {
     private readonly IVaultStatusService _statusService;
-    private readonly IVaultDirectMtlsClient _directMtlsClient;
-    private readonly IVaultKubernetesAuthClient _kubernetesAuthClient;
     private readonly IVaultAgentFileInspector _agentFileInspector;
     private readonly IOptionsMonitor<VaultOptions> _vaultOptionsMonitor;
 
     public IndexModel(
         IVaultStatusService statusService,
-        IVaultDirectMtlsClient directMtlsClient,
-        IVaultKubernetesAuthClient kubernetesAuthClient,
         IVaultAgentFileInspector agentFileInspector,
         IOptionsMonitor<VaultOptions> vaultOptionsMonitor)
     {
         _statusService = statusService;
-        _directMtlsClient = directMtlsClient;
-        _kubernetesAuthClient = kubernetesAuthClient;
         _agentFileInspector = agentFileInspector;
         _vaultOptionsMonitor = vaultOptionsMonitor;
     }
 
     public VaultDashboardSnapshot? Snapshot { get; private set; }
 
-    public VaultDiagnosticResult? LiveTestResult { get; private set; }
-
-    public string? LiveTestActionTitle { get; private set; }
-
     public VaultAgentFileInfo? LiveAgentInspection { get; private set; }
 
     public VaultAgentFileInfo? EffectiveAgentFileInfo => LiveAgentInspection ?? Snapshot?.AgentFileInfo;
+
+    public IReadOnlyList<DiagnosticTraceStep>? LiveInspectionTraceSteps { get; private set; }
+
+    public string? LiveInspectionSecretMessage { get; private set; }
 
     public void OnGet()
     {
         Snapshot = _statusService.GetSnapshot();
     }
 
-    public Task<IActionResult> OnPostTestDirectAuthorizedAsync(CancellationToken cancellationToken)
-        => ExecuteDirectTestAsync(
-            VaultDirectTestMode.Authorized,
-            "Direct mTLS Live Test — Authorized Client Cert (CN=webfront-net10.iis.local)",
-            cancellationToken);
-
-    public Task<IActionResult> OnPostTestDirectUnauthorizedAsync(CancellationToken cancellationToken)
-        => ExecuteDirectTestAsync(
-            VaultDirectTestMode.Unauthorized,
-            "Direct mTLS Live Test — Unauthorized Client Cert (CN=unauthorized-service.iis.local)",
-            cancellationToken);
-
-    public Task<IActionResult> OnPostTestDirectNoCertAsync(CancellationToken cancellationToken)
-        => ExecuteDirectTestAsync(
-            VaultDirectTestMode.NoCert,
-            "Direct mTLS Live Test — No Client Certificate",
-            cancellationToken);
-
-    public Task<IActionResult> OnPostTestDirectWindowsStoreAsync(CancellationToken cancellationToken)
-        => ExecuteDirectTestAsync(
-            VaultDirectTestMode.WindowsStore,
-            "Direct mTLS Live Test — Windows Certificate Store",
-            cancellationToken);
-
-    public Task<IActionResult> OnPostTestKubernetesAuthorizedAsync(CancellationToken cancellationToken)
-        => ExecuteKubernetesTestAsync(
-            VaultKubernetesTestMode.Authorized,
-            "Kubernetes Auth Live Test — Authorized ServiceAccount JWT",
-            cancellationToken);
-
-    public Task<IActionResult> OnPostTestKubernetesUnauthorizedAsync(CancellationToken cancellationToken)
-        => ExecuteKubernetesTestAsync(
-            VaultKubernetesTestMode.Unauthorized,
-            "Kubernetes Auth Live Test — Unauthorized ServiceAccount JWT",
-            cancellationToken);
-
-    public Task<IActionResult> OnPostTestKubernetesMissingTokenAsync(CancellationToken cancellationToken)
-        => ExecuteKubernetesTestAsync(
-            VaultKubernetesTestMode.MissingToken,
-            "Kubernetes Auth Live Test — Missing ServiceAccount Token",
-            cancellationToken);
-
-    public IActionResult OnPostInspectAgentFileAsync()
+    public IActionResult OnPostInspectAgentFile()
     {
         Snapshot = _statusService.GetSnapshot();
         var options = _vaultOptionsMonitor.CurrentValue;
@@ -98,15 +50,13 @@ public sealed class IndexModel : PageModel
         sw.Stop();
 
         LiveAgentInspection = inspection;
-        LiveTestActionTitle = "Mode 1 Vault Agent File Inspection (appsettings.vault.json)";
-
-        var secretMessage = inspection.HasSecretMessage
+        LiveInspectionSecretMessage = inspection.HasSecretMessage
             ? ReadRenderedSecretMessage(inspection.ResolvedPath, Snapshot)
             : string.Empty;
 
         var now = DateTimeOffset.UtcNow;
-        var steps = new List<DiagnosticTraceStep>
-        {
+        LiveInspectionTraceSteps =
+        [
             new(
                 "Agent File Path Resolution",
                 string.IsNullOrWhiteSpace(inspection.ResolvedPath) ? "Fail" : "Pass",
@@ -135,17 +85,7 @@ public sealed class IndexModel : PageModel
                     ? "Rendered Vault Agent secret verified without calling Vault API."
                     : "Rendered file missing or invalid; application falls back to baseline empty string (\"\").",
                 now)
-        };
-
-        LiveTestResult = new VaultDiagnosticResult(
-            Status: inspection.HasSecretMessage ? VaultAuthStatus.Pass : VaultAuthStatus.Fail,
-            Mode: VaultModes.VaultAgent,
-            CertSource: "VaultAgent (External)",
-            SecretMessage: secretMessage,
-            SecretSource: inspection.SecretSource ?? string.Empty,
-            DirectVaultApiCalled: false,
-            Steps: steps,
-            ErrorSummary: inspection.HasSecretMessage ? null : inspection.Detail);
+        ];
 
         return Page();
     }
@@ -165,34 +105,6 @@ public sealed class IndexModel : PageModel
         VaultAuthStatus.LocalDev => "LOCAL DEV",
         _ => status.ToString().ToUpperInvariant()
     };
-
-    private async Task<IActionResult> ExecuteDirectTestAsync(
-        VaultDirectTestMode testMode,
-        string actionTitle,
-        CancellationToken cancellationToken)
-    {
-        Snapshot = _statusService.GetSnapshot();
-        var options = _vaultOptionsMonitor.CurrentValue;
-
-        LiveTestActionTitle = actionTitle;
-        LiveTestResult = await _directMtlsClient.ExecuteAsync(options, testMode, cancellationToken);
-
-        return Page();
-    }
-
-    private async Task<IActionResult> ExecuteKubernetesTestAsync(
-        VaultKubernetesTestMode testMode,
-        string actionTitle,
-        CancellationToken cancellationToken)
-    {
-        Snapshot = _statusService.GetSnapshot();
-        var options = _vaultOptionsMonitor.CurrentValue;
-
-        LiveTestActionTitle = actionTitle;
-        LiveTestResult = await _kubernetesAuthClient.ExecuteAsync(options, testMode, cancellationToken);
-
-        return Page();
-    }
 
     private static string ReadRenderedSecretMessage(string resolvedPath, VaultDashboardSnapshot? snapshot)
     {

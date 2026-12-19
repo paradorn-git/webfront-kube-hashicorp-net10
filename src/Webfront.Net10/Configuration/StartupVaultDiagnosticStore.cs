@@ -5,7 +5,6 @@ namespace Webfront.Net10.Configuration;
 
 public sealed record StartupVaultDiagnosticState(
     VaultMode Mode,
-    string CertSource,
     VaultAuthStatus AuthStatus,
     bool DirectVaultApiCalled,
     IReadOnlyList<DiagnosticTraceStep> TraceSteps,
@@ -19,7 +18,6 @@ public sealed class StartupVaultDiagnosticStore
 
     private StartupVaultDiagnosticState _state = new(
         Mode: VaultMode.VaultAgent,
-        CertSource: CertSources.File,
         AuthStatus: VaultAuthStatus.Fail,
         DirectVaultApiCalled: false,
         TraceSteps: Array.Empty<DiagnosticTraceStep>(),

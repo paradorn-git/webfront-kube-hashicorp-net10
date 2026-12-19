@@ -9,9 +9,6 @@ builder.AddWebfrontVaultConfiguration();
 builder.Services.Configure<VaultOptions>(builder.Configuration.GetSection(VaultOptions.SectionName));
 builder.Services.Configure<AppSettingsOptions>(builder.Configuration.GetSection(AppSettingsOptions.SectionName));
 
-builder.Services.AddSingleton<IClientCertificateLoader, ClientCertificateLoader>();
-builder.Services.AddSingleton<IVaultDirectMtlsClient, VaultDirectMtlsClient>();
-builder.Services.AddSingleton<IVaultKubernetesAuthClient, VaultKubernetesAuthClient>();
 builder.Services.AddSingleton<IVaultAgentFileInspector, VaultAgentFileInspector>();
 builder.Services.AddScoped<IVaultStatusService, VaultStatusService>();
 
