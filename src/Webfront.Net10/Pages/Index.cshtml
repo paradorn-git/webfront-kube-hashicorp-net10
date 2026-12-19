@@ -1,0 +1,35 @@
+@page
+@model IndexModel
+@{
+    var snapshot = Model.Snapshot;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Webfront .NET 10 - HashiCorp Vault Integration</title>
+</head>
+<body>
+    <main>
+        <h1>Webfront .NET 10 — HashiCorp Vault POC</h1>
+        @if (snapshot is not null)
+        {
+            <dl>
+                <dt>Environment</dt>
+                <dd>@snapshot.EnvironmentName</dd>
+                <dt>Mode</dt>
+                <dd>@snapshot.Mode</dd>
+                <dt>Auth Status</dt>
+                <dd>@snapshot.AuthStatus</dd>
+                <dt>Baseline Secret (appsettings.json)</dt>
+                <dd>@(string.IsNullOrEmpty(snapshot.BaselineSecretMessage) ? "(empty)" : snapshot.BaselineSecretMessage)</dd>
+                <dt>Effective Secret</dt>
+                <dd>@(string.IsNullOrEmpty(snapshot.EffectiveSecretMessage) ? "(empty)" : snapshot.EffectiveSecretMessage)</dd>
+                <dt>Effective Source</dt>
+                <dd>@(string.IsNullOrEmpty(snapshot.EffectiveSecretSource) ? "(none)" : snapshot.EffectiveSecretSource)</dd>
+            </dl>
+        }
+    </main>
+</body>
+</html>

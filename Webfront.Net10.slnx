@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Webfront.Net10/Webfront.Net10.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Webfront.Net10.Tests/Webfront.Net10.Tests.csproj" />
+  </Folder>
+</Solution>

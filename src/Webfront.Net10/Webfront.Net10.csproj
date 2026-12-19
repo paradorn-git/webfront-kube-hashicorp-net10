@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>webfront-net10-vault-poc-7d3c4b2e-8a1f-4e92-b5d1-6f3a9e8c2d10</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Webfront.Net10.Tests" />
+  </ItemGroup>
+
+</Project>
