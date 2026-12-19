@@ -2,9 +2,9 @@
 log_id: LOG-20261219-007
 date: 2026-12-19
 title: "IIS Framework-Dependent Deployment, web.config & Least-Privilege NTFS ACL Scripts"
-status: Pending Approval
-approved_by: ""
-approved_at: ""
+status: Approved
+approved_by: "User"
+approved_at: "2026-12-19T10:43:19+07:00"
 ---
 
 # LOG-20261219-007: IIS Framework-Dependent Deployment, web.config & Least-Privilege NTFS ACL Scripts
@@ -19,7 +19,7 @@ approved_at: ""
 - [x] สร้าง `docs/iis-deployment-guide.md` ครอบคลุม Mode 1 (`VaultAgent`) และ Mode 2 (`File` + `WindowsStore` Private Key ACL)
 - [x] ทดสอบ AST syntax check (0 errors), `-PublishOnly` (ยืนยันไม่มี `coreclr.dll`), และ `-DryRun`
 - [x] Orchestrator Review ผ่านและ Squash Merge PR #6 เข้า `main` แล้วลบ branch `feat/iis-deployment-scripts`
-- [ ] ได้รับการอนุมัติ (Approved) จากผู้ใช้งานสำหรับปิดงาน
+- [x] ได้รับการอนุมัติ (Approved) จากผู้ใช้งานสำหรับปิดงาน
 
 ## 2. Testing
 | Test / Check | Command / Method | Result | Notes |
@@ -58,7 +58,7 @@ approved_at: ""
 - **Actionable Takeaway**: ใช้ `deploy-iis.ps1 -PublishOnly` และ `-DryRun` เป็น Scenario 7 ใน `scripts/verify-e2e.ps1` (Task 7)
 
 ## 6. Approval
-- **Status**: `Pending`
+- **Status**: `Approved`
 - **Reviewer**: User (Orchestrator PR Review: Approved & Merged PR #6)
-- **Approved At**: `-`
+- **Approved At**: `2026-12-19T10:43:19+07:00`
 - **Notes**: รอผู้ใช้งานยืนยัน Approve เพื่อปิดงานภาพรวมหลังจบทุก Task

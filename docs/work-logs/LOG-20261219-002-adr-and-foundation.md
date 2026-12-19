@@ -2,9 +2,9 @@
 log_id: LOG-20261219-002
 date: 2026-12-19
 title: "Establish ADRs, Foundation Docs, and Secret-Safe .gitignore"
-status: Pending Approval
-approved_by: ""
-approved_at: ""
+status: Approved
+approved_by: "User"
+approved_at: "2026-12-19T10:43:19+07:00"
 ---
 
 # LOG-20261219-002: Establish ADRs, Foundation Docs, and Secret-Safe .gitignore
@@ -19,7 +19,7 @@ approved_at: ""
 - [x] สร้าง root `README.md` สรุปภาพรวมสถาปัตยกรรมและ Operating Modes
 - [x] ตรวจสอบความถูกต้อง (Testing & `git check-ignore`) หลังแก้ไขครั้งสุดท้าย
 - [x] Orchestrator Review ผ่านและ Squash Merge PR #1 เข้า `main` แล้วลบ branch `feat/adr-and-foundation`
-- [ ] ได้รับการอนุมัติ (Approved) จากผู้ใช้งานสำหรับปิดงาน
+- [x] ได้รับการอนุมัติ (Approved) จากผู้ใช้งานสำหรับปิดงาน
 
 ## 2. Testing
 | Test / Check | Command / Method | Result | Notes |
@@ -55,7 +55,7 @@ approved_at: ""
 - **Actionable Takeaway**: ใช้ `BypassSandbox: true` สำหรับคำสั่ง git write และใช้ `--body-file -` กับ `gh pr create`/`gh pr comment` ในงานถัดไปทั้งหมด
 
 ## 6. Approval
-- **Status**: `Pending`
+- **Status**: `Approved`
 - **Reviewer**: User (Orchestrator PR Review: Approved & Merged PR #1)
-- **Approved At**: `-`
+- **Approved At**: `2026-12-19T10:43:19+07:00`
 - **Notes**: รอผู้ใช้งานยืนยัน Approve เพื่อปิดงานภาพรวมหลังจบทุก Task

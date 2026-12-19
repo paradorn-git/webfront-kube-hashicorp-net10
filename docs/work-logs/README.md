@@ -11,12 +11,12 @@
 
 | log_id | Date | Title | Status | File |
 | :--- | :--- | :--- | :--- | :--- |
-| `LOG-20261219-001` | 2026-12-19 | Setup Task Governance Rules & Workflow | Pending Approval | [LOG-20261219-001-setup-task-governance.md](./LOG-20261219-001-setup-task-governance.md) |
-| `LOG-20261219-002` | 2026-12-19 | Establish ADRs, Foundation Docs, and Secret-Safe .gitignore | Pending Approval | [LOG-20261219-002-adr-and-foundation.md](./LOG-20261219-002-adr-and-foundation.md) |
-| `LOG-20261219-003` | 2026-12-19 | Vault 1.21.4 Docker Compose, Local Root CA PKI & mTLS Bootstrap | Pending Approval | [LOG-20261219-003-vault-docker-pki-bootstrap.md](./LOG-20261219-003-vault-docker-pki-bootstrap.md) |
-| `LOG-20261219-004` | 2026-12-19 | Mode 1: HashiCorp Vault Agent 1.21.4 (vault.exe) & Secret Rendering | Pending Approval | [LOG-20261219-004-vault-agent-mode1.md](./LOG-20261219-004-vault-agent-mode1.md) |
-| `LOG-20261219-005` | 2026-12-19 | Webfront .NET 10 Core Configuration, Native mTLS Client & Unit Tests | Pending Approval | [LOG-20261219-005-webfront-net10-core-config.md](./LOG-20261219-005-webfront-net10-core-config.md) |
-| `LOG-20261219-006` | 2026-12-19 | Webfront .NET 10 Hybrid Diagnostic Dashboard UI & Integration Tests | Pending Approval | [LOG-20261219-006-webfront-net10-dashboard-ui.md](./LOG-20261219-006-webfront-net10-dashboard-ui.md) |
-| `LOG-20261219-007` | 2026-12-19 | IIS Framework-Dependent Deployment, web.config & Least-Privilege NTFS ACL Scripts | Pending Approval | [LOG-20261219-007-iis-deployment-scripts.md](./LOG-20261219-007-iis-deployment-scripts.md) |
-| `LOG-20261219-008` | 2026-12-19 | End-to-End Verification Suite & Evidence Report (All PRD Goals) | Pending Approval | [LOG-20261219-008-e2e-verification-suite.md](./LOG-20261219-008-e2e-verification-suite.md) |
-| `LOG-20261219-005` | 2026-12-19 | Diagnose HashiCorp Vault UI Access Failure (HTTP vs HTTPS & Untrusted Local Root CA) | Pending Approval | [LOG-20261219-005-diagnose-vault-ui-access.md](./LOG-20261219-005-diagnose-vault-ui-access.md) |
+| `LOG-20261219-001` | 2026-12-19 | Setup Task Governance Rules & Workflow | Approved | [LOG-20261219-001-setup-task-governance.md](./LOG-20261219-001-setup-task-governance.md) |
+| `LOG-20261219-002` | 2026-12-19 | Establish ADRs, Foundation Docs, and Secret-Safe .gitignore | Approved | [LOG-20261219-002-adr-and-foundation.md](./LOG-20261219-002-adr-and-foundation.md) |
+| `LOG-20261219-003` | 2026-12-19 | Vault 1.21.4 Docker Compose, Local Root CA PKI & mTLS Bootstrap | Approved | [LOG-20261219-003-vault-docker-pki-bootstrap.md](./LOG-20261219-003-vault-docker-pki-bootstrap.md) |
+| `LOG-20261219-004` | 2026-12-19 | Mode 1: HashiCorp Vault Agent 1.21.4 (vault.exe) & Secret Rendering | Approved | [LOG-20261219-004-vault-agent-mode1.md](./LOG-20261219-004-vault-agent-mode1.md) |
+| `LOG-20261219-005` | 2026-12-19 | Webfront .NET 10 Core Configuration, Native mTLS Client & Unit Tests | Approved | [LOG-20261219-005-webfront-net10-core-config.md](./LOG-20261219-005-webfront-net10-core-config.md) |
+| `LOG-20261219-006` | 2026-12-19 | Webfront .NET 10 Hybrid Diagnostic Dashboard UI & Integration Tests | Approved | [LOG-20261219-006-webfront-net10-dashboard-ui.md](./LOG-20261219-006-webfront-net10-dashboard-ui.md) |
+| `LOG-20261219-007` | 2026-12-19 | IIS Framework-Dependent Deployment, web.config & Least-Privilege NTFS ACL Scripts | Approved | [LOG-20261219-007-iis-deployment-scripts.md](./LOG-20261219-007-iis-deployment-scripts.md) |
+| `LOG-20261219-008` | 2026-12-19 | End-to-End Verification Suite & Evidence Report (All PRD Goals) | Approved | [LOG-20261219-008-e2e-verification-suite.md](./LOG-20261219-008-e2e-verification-suite.md) |
+| `LOG-20261219-005` | 2026-12-19 | Diagnose HashiCorp Vault UI Access Failure (HTTP vs HTTPS & Untrusted Local Root CA) | Approved | [LOG-20261219-005-diagnose-vault-ui-access.md](./LOG-20261219-005-diagnose-vault-ui-access.md) |

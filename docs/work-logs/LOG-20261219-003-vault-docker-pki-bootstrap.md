@@ -2,9 +2,9 @@
 log_id: LOG-20261219-003
 date: 2026-12-19
 title: "Vault 1.21.4 Docker Compose, Local Root CA PKI & mTLS Bootstrap"
-status: Pending Approval
-approved_by: ""
-approved_at: ""
+status: Approved
+approved_by: "User"
+approved_at: "2026-12-19T10:43:19+07:00"
 ---
 
 # LOG-20261219-003: Vault 1.21.4 Docker Compose, Local Root CA PKI & mTLS Bootstrap
@@ -19,7 +19,7 @@ approved_at: ""
 - [x] ทดสอบ Bootstrap Vault + Authorized mTLS Login (HTTP 200) + Unauthorized mTLS Reject (HTTP 400) + Persistence หลัง Restart Container
 - [x] ตรวจสอบความเข้ากันได้ของ `.pfx` กับ `.NET 10` (`X509CertificateLoader.LoadPkcs12FromFile`) และตรวจสอบ `.gitignore` ไม่ให้ secret หลุดเข้า Git
 - [x] Orchestrator Review ผ่านและ Squash Merge PR #2 เข้า `main` แล้วลบ branch `feat/vault-docker-pki-bootstrap`
-- [ ] ได้รับการอนุมัติ (Approved) จากผู้ใช้งานสำหรับปิดงาน
+- [x] ได้รับการอนุมัติ (Approved) จากผู้ใช้งานสำหรับปิดงาน
 
 ## 2. Testing
 | Test / Check | Command / Method | Result | Notes |
@@ -66,7 +66,7 @@ approved_at: ""
 - **Actionable Takeaway**: ตรวจสอบ `OPENSSL_CONF` เสมอบน Windows และหลีกเลี่ยง default config โดยส่ง `-config` file เฉพาะกิจทุกครั้ง
 
 ## 6. Approval
-- **Status**: `Pending`
+- **Status**: `Approved`
 - **Reviewer**: User (Orchestrator PR Review: Approved & Merged PR #2)
-- **Approved At**: `-`
+- **Approved At**: `2026-12-19T10:43:19+07:00`
 - **Notes**: รอผู้ใช้งานยืนยัน Approve เพื่อปิดงานภาพรวมหลังจบทุก Task

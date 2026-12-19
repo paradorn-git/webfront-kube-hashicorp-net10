@@ -2,9 +2,9 @@
 log_id: LOG-20261219-005
 date: 2026-12-19
 title: "Webfront .NET 10 Core Configuration, Native mTLS Client & Unit Tests"
-status: Pending Approval
-approved_by: ""
-approved_at: ""
+status: Approved
+approved_by: "User"
+approved_at: "2026-12-19T10:43:19+07:00"
 ---
 
 # LOG-20261219-005: Webfront .NET 10 Core Configuration, Native mTLS Client & Unit Tests
@@ -20,7 +20,7 @@ approved_at: ""
 - [x] พัฒนา Startup `IConfiguration` pipeline (`Local`, `VaultAgent`, `DirectMtls`) และ `VaultStatusService` + `/api/status`
 - [x] พัฒนา Unit Tests (`ClientCertificateLoaderTests`, `VaultDirectMtlsClientTests`, `VaultConfigurationPipelineTests`) ครบทั้ง 19 เคส
 - [x] Orchestrator Review ผ่าน (`0 Warning(s), 0 Error(s)`, `19/19 Passed`) และ Squash Merge PR #4 เข้า `main` แล้วลบ branch `feat/webfront-net10-core-config`
-- [ ] ได้รับการอนุมัติ (Approved) จากผู้ใช้งานสำหรับปิดงาน
+- [x] ได้รับการอนุมัติ (Approved) จากผู้ใช้งานสำหรับปิดงาน
 
 ## 2. Testing
 | Test / Check | Command / Method | Result | Notes |
@@ -60,7 +60,7 @@ approved_at: ""
 - **Actionable Takeaway**: ใน Task 5 ให้เพิ่ม `[JsonConverter(typeof(JsonStringEnumConverter))]` บน `VaultAuthStatus` เพื่อให้ `/api/status` แสดงสถานะเป็น string (`"LocalDev"`, `"Pass"`, `"Fail"`) อ่านง่ายทั้ง UI และ E2E script
 
 ## 6. Approval
-- **Status**: `Pending`
+- **Status**: `Approved`
 - **Reviewer**: User (Orchestrator PR Review: Approved & Merged PR #4)
-- **Approved At**: `-`
+- **Approved At**: `2026-12-19T10:43:19+07:00`
 - **Notes**: รอผู้ใช้งานยืนยัน Approve เพื่อปิดงานภาพรวมหลังจบทุก Task
