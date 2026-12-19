@@ -2,9 +2,9 @@
 log_id: LOG-20261219-015
 date: 2026-12-19
 title: "Mode 2 Feature 1: Refactor .NET 10 App & Tests to Direct mTLS + Windows Cert Store (PR #12)"
-status: Pending Approval
-approved_by: ""
-approved_at: ""
+status: Approved
+approved_by: "User"
+approved_at: "2026-12-19"
 ---
 
 # LOG-20261219-015: Mode 2 Feature 1 — Refactor .NET 10 App & Tests to Direct mTLS + Windows Cert Store (`PR #12`)
@@ -22,7 +22,7 @@ approved_at: ""
 - [x] ทดสอบ `dotnet build Webfront.Net10.slnx -warnaserror` และ `dotnet test Webfront.Net10.slnx --no-build` อิสระ (`0 Warning(s)`, `0 Error(s)`, `41/41 Passed`)
 - [x] Merge PR #12 เข้า `mode2-direct-mtls-certstore` (`7e57562`)
 - [x] บันทึก Issue, Resolution และ Learning เรียบร้อย
-- [ ] ได้รับการอนุมัติ (Approved) จากผู้ใช้งาน
+- [x] ได้รับการอนุมัติ (Approved) จากผู้ใช้งาน
 
 ## 2. Testing
 | Test / Check | Command / Method | Result | Notes |
@@ -59,7 +59,7 @@ None — Build และ Tests (`41/41`) ผ่านตั้งแต่รอ
 - **Result**: `Approved (Ready to Merge)` — 0 defects, 0 warnings, 41/41 tests pass, strict scope & secret hygiene confirmed.
 
 ## 7. Approval
-- **Status**: `Pending`
+- **Status**: `Approved`
 - **Reviewer**: `User`
-- **Approved At**: `-`
-- **Notes**: รอผู้ใช้งานยืนยัน Approve สำหรับ PR #12 (`LOG-20261219-015`) และดำเนินการ Mode 2 Feature 2 (`feat/mode2-store-scripts-docs-e2e`)
+- **Approved At**: `2026-12-19`
+- **Notes**: Approved by user.
