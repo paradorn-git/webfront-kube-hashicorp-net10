@@ -10,8 +10,8 @@ listener "tcp" {
   tls_cert_file                      = "/vault/certs/vault-server.crt"
   tls_key_file                       = "/vault/certs/vault-server.key"
   tls_client_ca_file                 = "/vault/certs/root-ca.crt"
-  # Keep VerifyClientCertIfGiven so /v1/sys/health, /v1/sys/init, and Mode 2
-  # no-cert / unauthorized-cert tests receive clean HTTP 400/403 responses
-  # while auth/cert enforces Root CA + allowed_common_names.
+  # Keep VerifyClientCertIfGiven so /v1/sys/health and /v1/sys/init respond without
+  # presenting a client cert, while auth/cert enforces Root CA + allowed_common_names
+  # for Vault Agent PEM mTLS login.
   tls_require_and_verify_client_cert = false
 }

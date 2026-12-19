@@ -1,8 +1,7 @@
 [CmdletBinding()]
 param(
     [switch]$ForceCerts,
-    [switch]$VerifyPersistence,
-    [string]$PfxPassword = "changeit"
+    [switch]$VerifyPersistence
 )
 
 Set-StrictMode -Version Latest
@@ -44,8 +43,6 @@ namespace Webfront
             string url,
             string method,
             string rootCaPath,
-            string clientPfxPath,
-            string clientPfxPassword,
             string vaultToken,
             string jsonBody,
             int timeoutMs)
@@ -53,7 +50,6 @@ namespace Webfront
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
 
             X509Certificate2 rootCa = new X509Certificate2(rootCaPath);
-            X509Certificate2 clientCert = null;
 
             try
             {
@@ -69,15 +65,6 @@ namespace Webfront
                 if (!string.IsNullOrEmpty(vaultToken))
                 {
                     request.Headers["X-Vault-Token"] = vaultToken;
-                }
-
-                if (!string.IsNullOrEmpty(clientPfxPath))
-                {
-                    clientCert = new X509Certificate2(
-                        clientPfxPath,
-                        clientPfxPassword ?? string.Empty,
-                        X509KeyStorageFlags.UserKeySet);
-                    request.ClientCertificates.Add(clientCert);
                 }
 
                 request.ServerCertificateValidationCallback = (sender, certificate, chain, sslPolicyErrors) =>
@@ -154,10 +141,6 @@ namespace Webfront
             }
             finally
             {
-                if (clientCert != null)
-                {
-                    clientCert.Dispose();
-                }
                 rootCa.Dispose();
             }
         }
@@ -192,7 +175,6 @@ function Invoke-VaultApi {
         [Parameter(Mandatory = $true)]
         [string]$Path,
         [string]$Method = "GET",
-        [string]$ClientPfxPath = $null,
         [string]$VaultToken = $null,
         [object]$BodyObject = $null,
         [int]$TimeoutMs = 10000
@@ -208,8 +190,6 @@ function Invoke-VaultApi {
         "$vaultBaseUrl$Path",
         $Method,
         $rootCaCrt,
-        $ClientPfxPath,
-        $PfxPassword,
         $VaultToken,
         $jsonBody,
         $TimeoutMs
@@ -241,7 +221,7 @@ function Wait-VaultHealth {
     throw "Timed out waiting for Vault health endpoint at $vaultBaseUrl/v1/sys/health."
 }
 
-function Invoke-AuthorizedMtlsVerification {
+function Invoke-AuthorizedPemVerification {
     param(
         [Parameter(Mandatory = $true)]
         [string]$Label
@@ -249,27 +229,40 @@ function Invoke-AuthorizedMtlsVerification {
 
     $authCrt = Join-Path $certsDir "webfront-net10.crt"
     $authKey = Join-Path $certsDir "webfront-net10.key"
-    $authPfx = Join-Path $certsDir "webfront-net10.pfx"
-    foreach ($file in @($authCrt, $authKey, $authPfx)) {
+    foreach ($file in @($authCrt, $authKey)) {
         if (-not (Test-Path -LiteralPath $file)) {
-            throw "Required authorized client cert artifact missing: $file"
+            throw "Required Mode 1 client PEM artifact missing: $file"
         }
     }
 
-    Write-Host "[$Label] Testing authorized mTLS login (CN=webfront-net10.iis.local)..."
-    $loginResp = Invoke-VaultApi -Path "/v1/auth/cert/login" -Method "POST" -ClientPfxPath $authPfx
-    if ($loginResp.StatusCode -ne 200) {
-        throw "[$Label] Authorized mTLS login failed: HTTP $($loginResp.StatusCode) - $($loginResp.Body)"
+    Write-Host "[$Label] Testing Vault Agent PEM mTLS login (CN=webfront-net10.iis.local)..."
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        $loginOutput = & docker exec `
+            -e VAULT_ADDR=https://127.0.0.1:8200 `
+            -e VAULT_CACERT=/vault/certs/root-ca.crt `
+            -e VAULT_CLIENT_CERT=/vault/certs/webfront-net10.crt `
+            -e VAULT_CLIENT_KEY=/vault/certs/webfront-net10.key `
+            webfront-vault vault login -no-store -method=cert -name=webfront-net10 -format=json 2>&1
+        $loginExitCode = $LASTEXITCODE
+    }
+    finally {
+        $ErrorActionPreference = $prevEap
     }
 
-    $loginJson = $loginResp.Body | ConvertFrom-Json
+    if ($loginExitCode -ne 0) {
+        throw "[$Label] Authorized PEM mTLS login failed (exit code $loginExitCode)."
+    }
+
+    $loginJson = ($loginOutput -join "`n") | ConvertFrom-Json
     $clientToken = $loginJson.auth.client_token
     if ([string]::IsNullOrWhiteSpace($clientToken)) {
-        throw "[$Label] Authorized mTLS login returned HTTP 200 without auth.client_token."
+        throw "[$Label] Authorized PEM mTLS login succeeded without auth.client_token."
     }
 
     $policies = ($loginJson.auth.policies -join ", ")
-    Write-Host "[$Label] Authorized mTLS login PASSED (HTTP 200; policies: [$policies]; token redacted)."
+    Write-Host "[$Label] Authorized PEM mTLS login PASSED (policies: [$policies]; token redacted)."
 
     $secretResp = Invoke-VaultApi -Path "/v1/secret/data/webfront-net10" -Method "GET" -VaultToken $clientToken
     if ($secretResp.StatusCode -ne 200) {
@@ -282,34 +275,14 @@ function Invoke-AuthorizedMtlsVerification {
         throw "[$Label] Unexpected VaultSecretMessage: '$($data.VaultSecretMessage)'"
     }
 
-    Write-Host "[$Label] KV v2 read PASSED (VaultSecretMessage='$($data.VaultSecretMessage)', SecretSource='$($data.SecretSource)', ServiceIdentity='$($data.ServiceIdentity)')."
+    Write-Host "[$Label] KV v2 read PASSED (SecretSource='$($data.SecretSource)', ServiceIdentity='$($data.ServiceIdentity)', secretLen=$($data.VaultSecretMessage.Length))."
 }
 
-function Invoke-UnauthorizedMtlsVerification {
-    $unauthCrt = Join-Path $certsDir "unauthorized-service.crt"
-    $unauthKey = Join-Path $certsDir "unauthorized-service.key"
-    $unauthPfx = Join-Path $certsDir "unauthorized-service.pfx"
-    foreach ($file in @($unauthCrt, $unauthKey, $unauthPfx)) {
-        if (-not (Test-Path -LiteralPath $file)) {
-            throw "Required unauthorized client cert artifact missing: $file"
-        }
-    }
-
-    Write-Host "[Negative Test] Testing unauthorized mTLS login (CN=unauthorized-service.iis.local)..."
-    $loginResp = Invoke-VaultApi -Path "/v1/auth/cert/login" -Method "POST" -ClientPfxPath $unauthPfx
-    if ($loginResp.StatusCode -ne 400 -and $loginResp.StatusCode -ne 403) {
-        throw "[Negative Test] Expected HTTP 400/403 for unauthorized cert, but received HTTP $($loginResp.StatusCode): $($loginResp.Body)"
-    }
-
-    Write-Host "[Negative Test] Unauthorized mTLS login REJECTED as expected (HTTP $($loginResp.StatusCode))."
-}
-
-# 1. Ensure PKI certificates exist (or regenerate if -ForceCerts / missing)
+# 1. Ensure Mode 1 PEM PKI certificates exist (or regenerate if -ForceCerts / missing)
 $expectedCertFiles = @(
     "root-ca.key", "root-ca.crt",
     "vault-server.key", "vault-server.crt",
-    "webfront-net10.key", "webfront-net10.crt", "webfront-net10.pfx",
-    "unauthorized-service.key", "unauthorized-service.crt", "unauthorized-service.pfx"
+    "webfront-net10.key", "webfront-net10.crt"
 )
 $missingCert = $false
 foreach ($name in $expectedCertFiles) {
@@ -320,7 +293,7 @@ foreach ($name in $expectedCertFiles) {
 }
 
 $shouldForceCerts = $ForceCerts -or $missingCert
-& $generateCertsScript -Force:$shouldForceCerts -PfxPassword $PfxPassword
+& $generateCertsScript -Force:$shouldForceCerts
 
 # 2. Ensure runtime directories exist and start Docker Compose Vault service
 foreach ($dir in @($vaultDataDir, $vaultInitDir)) {
@@ -467,7 +440,7 @@ try {
         Write-Host "'auth/cert' authentication method is already enabled."
     }
 
-    # 10. Configure auth/cert/certs/webfront-net10
+    # 10. Configure auth/cert/certs/webfront-net10 for Vault Agent PEM client cert
     Write-Host "Configuring 'auth/cert/certs/webfront-net10' (Root CA + allowed_common_names=webfront-net10.iis.local)..."
     $prevEap = $ErrorActionPreference
     $ErrorActionPreference = "Continue"
@@ -490,9 +463,8 @@ try {
         throw "Failed to configure auth/cert/certs/webfront-net10 (exit code $writeCertExitCode)."
     }
 
-    # 11. Built-in verification checks
-    Invoke-AuthorizedMtlsVerification -Label "Bootstrap Check"
-    Invoke-UnauthorizedMtlsVerification
+    # 11. Built-in Mode 1 PEM verification check
+    Invoke-AuthorizedPemVerification -Label "Bootstrap Check"
 
     # 12. Optional persistence verification across container restart
     if ($VerifyPersistence) {
@@ -504,10 +476,10 @@ try {
 
         $null = Wait-VaultHealth
         & $unsealVaultScript
-        Invoke-AuthorizedMtlsVerification -Label "Persistence Check"
+        Invoke-AuthorizedPemVerification -Label "Persistence Check"
     }
 
-    Write-Host "Vault bootstrap and verification completed successfully."
+    Write-Host "Mode 1 Vault bootstrap and verification completed successfully."
 }
 finally {
     Pop-Location

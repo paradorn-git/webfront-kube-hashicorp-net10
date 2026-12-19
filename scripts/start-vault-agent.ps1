@@ -1,8 +1,5 @@
 [CmdletBinding()]
 param(
-    [ValidateSet("Authorized", "Unauthorized")]
-    [string]$CertType = "Authorized",
-
     [string]$OutputPath = "vault/agent/appsettings.vault.json",
 
     [switch]$RunOnce,
@@ -29,14 +26,8 @@ if (-not (Test-Path -LiteralPath $vaultExePath)) {
 
 $certsDir = Join-Path $repoRoot "certs"
 $caCertPath = Join-Path $certsDir "root-ca.crt"
-if ($CertType -eq "Authorized") {
-    $clientCertPath = Join-Path $certsDir "webfront-net10.crt"
-    $clientKeyPath = Join-Path $certsDir "webfront-net10.key"
-}
-else {
-    $clientCertPath = Join-Path $certsDir "unauthorized-service.crt"
-    $clientKeyPath = Join-Path $certsDir "unauthorized-service.key"
-}
+$clientCertPath = Join-Path $certsDir "webfront-net10.crt"
+$clientKeyPath = Join-Path $certsDir "webfront-net10.key"
 
 $agentDir = Join-Path $repoRoot "vault\agent"
 $templateSourcePath = Join-Path $agentDir "appsettings.vault.json.ctmpl"
@@ -87,7 +78,7 @@ foreach ($key in $replacements.Keys) {
 }
 
 [System.IO.File]::WriteAllText($runtimeConfigPath, $hclContent, [System.Text.UTF8Encoding]::new($false))
-Write-Host "Rendered runtime Vault Agent config: '$runtimeConfigPath' (CertType=$CertType, RunOnce=$RunOnce)."
+Write-Host "Rendered runtime Vault Agent config: '$runtimeConfigPath' (RunOnce=$RunOnce)."
 
 if (-not $RunOnce) {
     Write-Host "Starting Vault Agent in continuous mode (Ctrl+C to stop)..."
@@ -98,7 +89,7 @@ if (-not $RunOnce) {
 $process = $null
 
 try {
-    Write-Host "Running Vault Agent in -RunOnce mode (timeout: ${TimeoutSeconds}s, CertType: $CertType)..."
+    Write-Host "Running Vault Agent in -RunOnce mode (timeout: ${TimeoutSeconds}s)..."
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName = $vaultExePath
     $psi.Arguments = "agent `"-config=$runtimeConfigPath`""
@@ -148,43 +139,27 @@ try {
     }
     $combinedLogs = ($rawLogs -join "`n").Trim()
 
-    if ($CertType -eq "Authorized") {
-        if ($timedOut) {
-            throw "Vault Agent timed out after ${TimeoutSeconds}s in Authorized -RunOnce mode.`n$combinedLogs"
-        }
-        if ($process.ExitCode -ne 0) {
-            throw "Vault Agent exited with code $($process.ExitCode) in Authorized -RunOnce mode.`n$combinedLogs"
-        }
-        if (-not (Test-Path -LiteralPath $resolvedOutputPath)) {
-            throw "Vault Agent exited with code 0, but expected output file '$resolvedOutputPath' was not created.`n$combinedLogs"
-        }
-
-        $renderedRaw = Get-Content -LiteralPath $resolvedOutputPath -Raw
-        $renderedJson = $renderedRaw | ConvertFrom-Json
-        if ($null -eq $renderedJson.AppSettings -or [string]::IsNullOrWhiteSpace($renderedJson.AppSettings.VaultSecretMessage)) {
-            throw "Rendered JSON at '$resolvedOutputPath' is missing 'AppSettings.VaultSecretMessage'."
-        }
-
-        Write-Host "Vault Agent -RunOnce succeeded (CertType=Authorized, ExitCode=$($process.ExitCode))."
-        Write-Host "Rendered output: '$resolvedOutputPath'"
-        Write-Host "AppSettings.VaultSecretMessage: '$($renderedJson.AppSettings.VaultSecretMessage)'"
-        exit 0
+    if ($timedOut) {
+        throw "Vault Agent timed out after ${TimeoutSeconds}s in -RunOnce mode.`n$combinedLogs"
     }
-    else {
-        $outputCreated = Test-Path -LiteralPath $resolvedOutputPath
-        if (-not [string]::IsNullOrWhiteSpace($combinedLogs)) {
-            Write-Host "--- Vault Agent Logs (Unauthorized) ---"
-            Write-Host $combinedLogs
-            Write-Host "---------------------------------------"
-        }
-
-        if ($outputCreated) {
-            throw "Unexpected: '$resolvedOutputPath' exists after Unauthorized Vault Agent run!"
-        }
-
-        Write-Host "Confirmed: Vault rejected Unauthorized certificate and '$resolvedOutputPath' was NOT created."
-        exit 1
+    if ($process.ExitCode -ne 0) {
+        throw "Vault Agent exited with code $($process.ExitCode) in -RunOnce mode.`n$combinedLogs"
     }
+    if (-not (Test-Path -LiteralPath $resolvedOutputPath)) {
+        throw "Vault Agent exited with code 0, but expected output file '$resolvedOutputPath' was not created.`n$combinedLogs"
+    }
+
+    $renderedRaw = Get-Content -LiteralPath $resolvedOutputPath -Raw
+    $renderedJson = $renderedRaw | ConvertFrom-Json
+    if ($null -eq $renderedJson.AppSettings -or [string]::IsNullOrWhiteSpace($renderedJson.AppSettings.VaultSecretMessage)) {
+        throw "Rendered JSON at '$resolvedOutputPath' is missing 'AppSettings.VaultSecretMessage'."
+    }
+
+    Write-Host "Vault Agent -RunOnce succeeded (ExitCode=$($process.ExitCode))."
+    Write-Host "Rendered output: '$resolvedOutputPath'"
+    Write-Host "AppSettings.VaultSecretMessage length: $($renderedJson.AppSettings.VaultSecretMessage.Length)"
+    Write-Host "AppSettings.VaultRenderedBy: '$($renderedJson.AppSettings.VaultRenderedBy)'"
+    exit 0
 }
 finally {
     if ($null -ne $process) {

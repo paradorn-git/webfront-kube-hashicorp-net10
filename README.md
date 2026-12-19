@@ -1,87 +1,110 @@
-# Webfront (.NET 10 on IIS) + HashiCorp Vault 1.21.4 POC
+# Webfront (.NET 10 on IIS) + HashiCorp Vault 1.21.4 — Mode 1 (Vault Agent + PEM)
 
-Proof-of-Concept demonstrating secure secret integration and mTLS workload authentication between an **ASP.NET Core Razor Pages (`.NET 10`)** web application hosted on **Windows IIS** and **HashiCorp Vault `1.21.4`** running on **Docker Compose**.
+Focused reference implementation of **Mode 1: HashiCorp Vault Agent + PEM (`.crt`/`.key`) → `appsettings.vault.json` → IIS `:8085`** for **ASP.NET Core Razor Pages (`.NET 10`)** hosted on **Windows IIS**, with a safe `Local` development fallback (`""`).
 
-This repository implements the production best practice for **non-Kubernetes IIS workloads**: Vault TLS Certificate Authentication (`auth/cert`) using a **1 Root CA / 1 Service = 1 Client Cert** model—keeping the Kubernetes API (`:6443`) completely unexposed while sharing a future-ready KV v2 secret and policy layout.
+> **Scope:** This branch (`mode1-vault-agent-pem`) streamlines the application, scripts, and documentation exclusively to **Mode 1 (Vault Agent + PEM file)** plus **Local Dev fallback**. Historical ADRs and PRD remain in `docs/adr/` and `PRD.md` for reference.
 
 ---
 
 ## Architecture & Security Principles
 
-- **Never Expose Kubernetes API (`:6443`) to IIS:** External Windows IIS machines authenticate directly to Vault over HTTPS/mTLS using `auth/cert` instead of `auth/kubernetes`.
-- **1 Root CA / 1 Service = 1 Client Cert:**
-  - A dedicated local Root CA signs the Vault Server certificate (`localhost`), an authorized service client certificate (`CN=webfront-net10.iis.local`), and an unauthorized test client certificate (`CN=unauthorized-service.iis.local`).
-  - Vault validates client certificates against the trusted Root CA + `allowed_common_names` and binds a least-privilege read policy scoped to the service's KV v2 path.
-- **Future-Ready for Kubernetes:** When services later move into Kubernetes Pods, `auth/kubernetes` can be enabled on the same Vault instance using the exact same KV v2 secrets and read policies.
-- **Native `.NET 10` HTTP & X.509 Stack:** Uses native `HttpClient` (`SocketsHttpHandler`), `X509ChainTrustMode.CustomRootTrust` CA pinning, and `.NET 10` `X509CertificateLoader` APIs without third-party Vault SDKs.
-- **Fail-Safe Fallback:** If Vault, Vault Agent, or a valid client certificate is unavailable or unauthorized, the application never crashes—it safely falls back to the empty baseline (`""`) in `appsettings.json` and displays step-by-step diagnostic traces.
-
-### Design References
-
-- **Product Requirements:** [PRD.md](./PRD.md)
-- **Architecture Decision Records (ADRs):** [docs/adr/README.md](./docs/adr/README.md)
-  - [ADR-001: Vault `auth/cert` vs Kubernetes API](./docs/adr/ADR-001-vault-auth-cert-over-k8s-api.md)
-  - [ADR-002: Operating Modes (Local Dev, Vault Agent, Direct mTLS) & Fail-Safe Fallback](./docs/adr/ADR-002-operating-modes-local-agent-direct.md)
-  - [ADR-003: Native `.NET 10` HttpClient & `CustomRootTrust` CA Pinning](./docs/adr/ADR-003-native-httpclient-and-ca-pinning.md)
-  - [ADR-004: IIS Framework-Dependent Deployment & Least-Privilege NTFS ACLs](./docs/adr/ADR-004-iis-framework-dependent-deployment.md)
-- **Architecture Diagram:** [docs/diagrams/webfront-vault-architecture.html](./docs/diagrams/webfront-vault-architecture.html)
-- **Data Flow Diagram:** [docs/diagrams/webfront-vault-dataflow.html](./docs/diagrams/webfront-vault-dataflow.html)
+- **Zero Direct Vault Calls from `.NET 10`:** The IIS web app never holds client certificates, private keys, or Vault tokens and makes zero HTTP calls to Vault (`directVaultApiCalled: false`).
+- **Vault Agent (`1.21.4`) Sidecar Process:** `tools\vault.exe agent` runs continuously as a Windows Service (via NSSM) or `SYSTEM` Scheduled Task, authenticates to Vault `auth/cert` using PEM `.crt`/`.key` (`CN=webfront-net10.iis.local`), and renders `vault\agent\appsettings.vault.json`.
+- **Hot-Reload Configuration:** `Webfront.Net10` reads `appsettings.vault.json` through `IConfiguration` (`reloadOnChange: true`).
+- **Least-Privilege NTFS ACLs:** The IIS AppPool (`IIS AppPool\<PoolName>`) is granted **Read-Only** `(OI)(CI)R` access to the Vault Agent rendered directory only — never Write/Modify/FullControl and never access to `certs\*.key`.
+- **Fail-Safe Fallback:** If `appsettings.vault.json` is missing, unreadable, or invalid JSON, the app does not crash — it safely retains the empty baseline (`""`) from `appsettings.json`, reports `authStatus: "Fail"`, and surfaces step-by-step diagnostics on `/`.
 
 ---
 
 ## Operating Modes
 
-| Mode | Configuration | How Secrets Are Resolved | Auth Fail / Unavailable Behavior |
+| Mode | Configuration | How Secrets Are Resolved | Fail / Unavailable Behavior |
 | :--- | :--- | :--- | :--- |
-| **0. Local Dev** | `ASPNETCORE_ENVIRONMENT=Development` or `Vault:Mode=Local` | Reads `appsettings.Development.json` or `dotnet user-secrets`. No Docker or Vault required. | Uses local dev values or falls back to `""` in `appsettings.json`. |
-| **1. Vault Agent** *(Recommended Production Pattern)* | `Vault:Mode=VaultAgent` | `vault.exe` (`1.21.4`) authenticates via `auth/cert` over mTLS and renders `appsettings.vault.json`. `.NET 10` loads it via `IConfiguration` (`reloadOnChange: true`) with zero Vault API calls from the app. | Retains `""` from `appsettings.json` if `appsettings.vault.json` is absent or Vault Agent is stopped. |
-| **2. Direct mTLS** | `Vault:Mode=DirectMtls` | `.NET 10` uses native `HttpClient` (`CustomRootTrust` CA pinning) to call `POST /v1/auth/cert/login` and `GET /v1/secret/data/...` using either a `.pfx` file or Windows Certificate Store (`LocalMachine\My` thumbprint). | Falls back to `""` from `appsettings.json` and surfaces full HTTP/TLS error traces in the dashboard. |
+| **Local Dev** | `ASPNETCORE_ENVIRONMENT=Development` or `Vault:Mode=Local` | Reads `appsettings.Development.json` or `dotnet user-secrets`. No Docker or Vault required. | Uses local dev values or falls back to `""` in `appsettings.json`. |
+| **Mode 1: Vault Agent** *(Default)* | `Vault:Mode=VaultAgent` | `vault.exe` (`1.21.4`) authenticates via `auth/cert` using PEM `.crt`/`.key` and renders `appsettings.vault.json`. `.NET 10` loads it via `IConfiguration` (`reloadOnChange: true`). | Retains `""` from `appsettings.json` (`authStatus: "Fail"`) with zero Vault API calls. |
 
 ---
 
-## Planned Repository Layout
+## Repository Layout
 
 ```text
 Webfront-Net10/
 ├── AGENTS.md                        # Workspace task governance rules
-├── PRD.md                           # Product Requirements Document
-├── README.md                        # Project overview & quickstart
-├── docs/
-│   ├── adr/                         # Architecture Decision Records (ADR-001..004)
-│   ├── diagrams/                    # Architecture & dataflow HTML diagrams
-│   └── work-logs/                   # Governance work logs
-├── certs/                           # (Git-ignored) Generated Root CA, server & client certs
+├── PRD.md                           # Historical Product Requirements Document
+├── README.md                        # Mode 1 overview & quickstart
+├── Webfront.Net10.slnx              # .NET 10 solution file
+├── docker-compose.yml               # HashiCorp Vault 1.21.4 Server (HTTPS/TLS)
+├── certs/                           # (Git-ignored) Root CA, Vault server & client PEM certs
 ├── vault/
-│   ├── docker-compose.yml           # (Planned) HashiCorp Vault 1.21.4 Server (HTTPS + mTLS)
-│   ├── config/                      # (Planned) Vault server HCL configuration
-│   ├── agent/                       # (Planned) Vault Agent HCL & templates (rendered outputs git-ignored)
+│   ├── config/vault.hcl             # Vault server HCL configuration
+│   ├── policies/                    # Least-privilege read policy (webfront-net10-read.hcl)
+│   ├── agent/                       # Vault Agent HCL & .ctmpl templates (outputs git-ignored)
 │   ├── data/                        # (Git-ignored) Persisted Vault storage
 │   └── init/                        # (Git-ignored) Bootstrap unseal keys & root token
-├── scripts/                         # (Planned) Bootstrap PKI/Vault, Vault Agent runner & IIS deploy scripts
+├── scripts/
+│   ├── generate-certs.ps1           # Generate Root CA, server & Vault Agent PEM .crt/.key
+│   ├── bootstrap-vault.ps1          # Start/init/unseal Vault, seed KV v2 & auth/cert role
+│   ├── unseal-vault.ps1             # Unseal running Vault container
+│   ├── install-vault-agent.ps1      # Download HashiCorp Vault 1.21.4 CLI/Agent binary
+│   ├── start-vault-agent.ps1        # Run Vault Agent (-RunOnce or continuous)
+│   ├── register-vault-agent-service.ps1 # Register WebfrontVaultAgent Windows Service
+│   ├── deploy-iis.ps1               # Publish & deploy Mode 1 IIS site (:8085) + NTFS ACLs
+│   ├── setup-and-deploy-iis-all.ps1 # End-to-end automated Mode 1 IIS setup & verification
+│   └── verify-e2e.ps1               # Mode 1 build, test, Vault, live app & fail-safe E2E
 ├── tools/                           # (Git-ignored) Downloaded vault.exe (1.21.4)
-└── src/
-    └── Webfront.Net10/              # (Planned) .NET 10 Razor Pages Hybrid app + live test dashboard
+├── src/Webfront.Net10/              # .NET 10 Razor Pages Mode 1 status dashboard
+├── tests/Webfront.Net10.Tests/      # Unit & integration tests (xUnit)
+└── docs/
+    ├── adr/                         # Historical Architecture Decision Records
+    ├── iis-deployment-guide.md      # Mode 1 IIS deployment & operations guide
+    └── verification/
+        └── e2e-evidence-report.md   # Captured Mode 1 verification evidence
 ```
 
 ---
 
-## Quickstart (Overview)
+## Quickstart
 
-> **Note:** Infrastructure scripts and the `.NET 10` application under `vault/`, `scripts/`, and `src/` are tracked in subsequent implementation tasks.
+### 1. Local Development (No Vault / No Docker)
+```powershell
+dotnet run --project src/Webfront.Net10/Webfront.Net10.csproj
+```
+Uses `appsettings.Development.json` / `dotnet user-secrets` with `Vault:Mode=Local`.
 
-1. **Local Development (No Vault / No Docker):**
-   ```powershell
-   dotnet run --project src/Webfront.Net10/Webfront.Net10.csproj
-   ```
-   Uses `appsettings.Development.json` / `dotnet user-secrets` immediately.
+### 2. Build & Test Solution
+```powershell
+dotnet build Webfront.Net10.slnx -warnaserror
+dotnet test Webfront.Net10.slnx --no-build --verbosity minimal
+```
 
-2. **Start & Bootstrap HashiCorp Vault `1.21.4` (Docker Compose + PKI + `auth/cert`):**
-   - Run the Vault bootstrap script to generate the local Root CA, Vault server cert (`localhost`), authorized client cert (`CN=webfront-net10.iis.local`), and unauthorized client cert (`CN=unauthorized-service.iis.local`).
-   - Start Vault `1.21.4` via Docker Compose, initialize/unseal, enable KV v2, and configure `auth/cert` + least-privilege read policy.
+### 3. Bootstrap Vault `1.21.4` & Mode 1 PEM Certificates
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/bootstrap-vault.ps1
+```
+Generates the local Root CA, Vault server cert, and Vault Agent PEM client cert/key (`webfront-net10.crt` + `webfront-net10.key`), starts `webfront-vault` via Docker Compose, initializes/unseals Vault, seeds `secret/webfront-net10`, configures `auth/cert/certs/webfront-net10`, and verifies PEM login + KV v2 read.
 
-3. **Run Mode 1 (Vault Agent) or Mode 2 (Direct mTLS):**
-   - **Mode 1:** Launch `vault.exe agent` (`1.21.4`) to render `appsettings.vault.json` and observe live `IConfiguration` reload without app-to-Vault API calls.
-   - **Mode 2:** Switch `Vault:Mode` to `DirectMtls` (using File `.pfx` or `LocalMachine\My` thumbprint) and test Pass/Fail scenarios directly in the Razor Pages diagnostic dashboard.
+### 4. Run Vault Agent & Render `appsettings.vault.json`
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/install-vault-agent.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-vault-agent.ps1 -RunOnce
+```
+For continuous background operation on IIS hosts, use `scripts/register-vault-agent-service.ps1 -StartService` (elevated PowerShell).
 
-4. **Deploy to Windows IIS (Framework-Dependent):**
-   - Publish framework-dependent output to `out/` and run `scripts/deploy-iis.ps1` (elevated PowerShell) to configure `AspNetCoreModuleV2`, a `No Managed Code` AppPool, the IIS Site, and least-privilege NTFS ACLs on `certs` and `appsettings.vault.json`.
+### 5. Deploy to Windows IIS (`:8085`)
+See [docs/iis-deployment-guide.md](./docs/iis-deployment-guide.md) for prerequisites and full deployment instructions:
+```powershell
+# Non-destructive publish & dry-run (no Admin required)
+.\scripts\deploy-iis.ps1 -PublishOnly -PublishPath .\out\iis-publish
+.\scripts\deploy-iis.ps1 -DryRun -PublishPath .\out\iis-publish
+
+# Full automated Mode 1 setup, Vault Agent service & IIS :8085 deploy (elevated PowerShell)
+.\scripts\setup-and-deploy-iis-all.ps1
+```
+
+### 6. Run Mode 1 E2E Verification
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify-e2e.ps1 `
+    -LiveUrl http://localhost:8085 `
+    -AgentRenderedFilePath .\vault\agent\appsettings.vault.json
+```
+See the latest captured output in [docs/verification/e2e-evidence-report.md](./docs/verification/e2e-evidence-report.md).
